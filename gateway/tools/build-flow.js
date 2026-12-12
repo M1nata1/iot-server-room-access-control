@@ -74,6 +74,83 @@ comment("c1", "1. Uplink: Arduino (Serial) -> parse -> MQTT publish", 230, 100,
 
 add({ id: "serialIn", type: "serial in", z: T, name: "Arduino USB / HC-06", serial: "serialcfg", x: 160, y: 140, wires: [["parse"]] });
 
+// Wokwi simulator instead of the board: the page /wokwi relays the Serial Monitor lines of the wokwi.com tab
+// here over WebSocket, and commands go back the same way.
+add({ id: "wsWokwi", type: "websocket-listener", path: "/ws/wokwi", wholemsg: "false" });
+add({ id: "wsIn", type: "websocket in", z: T, name: "Wokwi simulator (bridge)", server: "wsWokwi", client: "",
+  x: 160, y: 180, wires: [["wokwiSrc"]] });
+fn("wokwiSrc", "mark source", "msg.src = 'wokwi';\nreturn msg;", 340, 180, [["parse"]]);
+{
+  const path = require("path");
+  const bridge = fs.readFileSync(path.join(__dirname, "..", "wokwi-bridge.js"), "utf8");
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  // This page is the relay: it opens the Wokwi project, receives Serial lines from that tab with postMessage
+  // and forwards them to the gateway over WebSocket; commands from the gateway go back the same way.
+  const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Wokwi bridge</title>
+<style>body{font:15px/1.5 sans-serif;max-width:780px;margin:24px auto;padding:0 16px;color:#222}
+a.bm{display:inline-block;padding:6px 12px;background:#2e7d32;color:#fff;border-radius:6px;text-decoration:none;font-weight:bold}
+button{padding:6px 12px;font-size:14px}input{width:430px;padding:5px;font-size:14px}
+.box{background:#f3f4f6;border-radius:6px;padding:10px 14px;margin:12px 0}.ok{color:#2e7d32}.bad{color:#c62828}
+textarea{width:100%;height:120px;font:12px monospace}code{background:#eee;padding:1px 4px}</style></head><body>
+<h2>Wokwi &rarr; gateway bridge</h2>
+<p>Sends the Wokwi simulation's Serial output to this gateway, as if the board were on USB: events and alarms appear on the
+<a href="/dashboard" target="_blank">dashboard</a> and in Telegram, and dashboard commands reach the simulated board.
+<b>Keep this page open</b> while the bridge is in use.</p>
+<div class="box">Gateway: <b id="gw">connecting...</b> &nbsp; Wokwi tab: <b id="tab" class="bad">not connected</b>
+&nbsp; Lines: <b id="n">0</b> &nbsp; Commands: <b id="c">0</b></div>
+<ol>
+<li>Once: drag this button to the bookmarks bar (Ctrl+Shift+B shows the bar): <a class="bm" href="javascript:${encodeURIComponent(bridge)}">Wokwi &rarr; gateway</a></li>
+<li>Wokwi project link: <input id="url" placeholder="https://wokwi.com/projects/..."> <button id="open">Open Wokwi</button><br>
+The project has to be opened with this button, so that the Wokwi tab can talk to this page.</li>
+<li>In the Wokwi tab start the simulation, then click the bookmark. The badge <b>Gateway bridge: connected</b> appears in the bottom-right corner.
+After reloading the Wokwi tab click the bookmark again.</li>
+</ol>
+<p>Without a bookmark: in the Wokwi tab press F12 &rarr; Console, paste the script below and press Enter
+(Chrome asks to type <code>allow pasting</code> the first time).</p>
+<textarea readonly>${esc(bridge)}</textarea>
+<script>
+const WOKWI = 'https://wokwi.com';
+let ws = null, tab = null, lines = 0, cmds = 0, lastHello = 0;
+const $ = (id) => document.getElementById(id);
+const tell = (m) => { if (tab && !tab.closed) tab.postMessage(m, WOKWI); };
+const gwOk = () => !!ws && ws.readyState === 1;
+$('url').value = localStorage.getItem('wokwiUrl') || '';
+$('open').onclick = () => {
+  const u = $('url').value.trim();
+  if (u.indexOf(WOKWI + '/projects/') !== 0) { alert('Paste the link of your Wokwi project, e.g. https://wokwi.com/projects/123456'); return; }
+  localStorage.setItem('wokwiUrl', u);
+  tab = window.open(u, 'wokwi-sim');
+};
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/wokwi');
+  ws.onopen = () => { $('gw').textContent = 'connected'; $('gw').className = 'ok'; tell({ type: 'status', ok: true }); };
+  ws.onclose = () => { $('gw').textContent = 'not running, retrying'; $('gw').className = 'bad'; tell({ type: 'status', ok: false }); setTimeout(connect, 3000); };
+  ws.onmessage = (e) => { cmds++; $('c').textContent = cmds; tell({ type: 'cmd', cmd: String(e.data) }); };
+}
+window.addEventListener('message', (e) => {
+  if (e.origin !== WOKWI || !e.data || typeof e.data !== 'object') return;   // only the Wokwi tab
+  tab = e.source;
+  if (e.data.type === 'hello') { lastHello = Date.now(); tell({ type: 'status', ok: gwOk() }); }
+  if (e.data.type === 'line' && gwOk() && typeof e.data.line === 'string' && e.data.line.length < 512) {
+    ws.send(e.data.line); lines++; $('n').textContent = lines;
+  }
+});
+setInterval(() => {
+  const on = Date.now() - lastHello < 2000;
+  $('tab').textContent = on ? 'connected' : 'not connected'; $('tab').className = on ? 'ok' : 'bad';
+}, 500);
+connect();
+</script>
+<p>The gateway, this page and Wokwi must be in one browser on the same PC. A real board on the COM port keeps working at the same time.</p>
+</body></html>`;
+  add({ id: "httpWokwi", type: "http in", z: T, name: "", url: "/wokwi", method: "get", upload: false, swaggerDoc: "",
+    x: 140, y: 220, wires: [["pageWokwi"]] });
+  add({ id: "pageWokwi", type: "template", z: T, name: "bridge page (relay)", field: "payload", fieldType: "msg", format: "html",
+    syntax: "plain", template: page, output: "str", x: 330, y: 220, wires: [["respWokwi"]] });
+  add({ id: "respWokwi", type: "http response", z: T, name: "", statusCode: "", headers: { "content-type": "text/html; charset=utf-8" },
+    x: 520, y: 220, wires: [] });
+}
+
 const tests = [
   ["boot", '{"dev":"door1","ev":"boot","fails":0,"t":1169}'],
   ["status idle", '{"dev":"door1","ev":"status","state":"idle","lock":"locked","door":"closed","fails":0,"t":1247}'],
@@ -85,13 +162,13 @@ const tests = [
   ["ALARM forced entry", '{"dev":"door1","ev":"alarm","reason":"forced_entry","fails":0,"t":102033}'],
   ["ALARM 3 failures", '{"dev":"door1","ev":"alarm","reason":"too_many_failures","fails":3,"t":75364}'],
 ];
-comment("c_test", "Test events (no hardware needed)", 170, 200);
+comment("c_test", "Test events (no hardware needed)", 170, 320);
 tests.forEach(([name, payload], i) => add({ id: "test" + i, type: "inject", z: T, name: "TEST: " + name,
   props: [{ p: "payload" }, { p: "src", v: "test", vt: "str" }], repeat: "", crontab: "", once: false, onceDelay: 0.1,
-  topic: "", payload, payloadType: "str", x: 180, y: 240 + i * 40, wires: [["parse"]] }));
+  topic: "", payload, payloadType: "str", x: 180, y: 360 + i * 40, wires: [["parse"]] }));
 // the card list arrives as several lines, so this test goes through a small function
 add({ id: "test9", type: "inject", z: T, name: "TEST: card list", props: [{ p: "payload" }], repeat: "", crontab: "",
-  once: false, onceDelay: 0.1, topic: "", payload: "", payloadType: "date", x: 170, y: 240 + tests.length * 40,
+  once: false, onceDelay: 0.1, topic: "", payload: "", payloadType: "date", x: 170, y: 360 + tests.length * 40,
   wires: [["testCards"]] });
 fn("testCards", "fake card list", `
 const cards = [['01:02:03:04','Admin','active'], ['11:22:33:44','Engineer','active'],
@@ -99,7 +176,7 @@ const cards = [['01:02:03:04','Admin','active'], ['11:22:33:44','Engineer','acti
 const line = (o) => ({ src: 'test', payload: JSON.stringify(Object.assign({ dev: 'door1', fails: 0, t: 0 }, o)) });
 return [[ line({ ev: 'card_list_begin' }),
           ...cards.map(c => line({ ev: 'card_info', uid: c[0], user: c[1], reason: c[2] })),
-          line({ ev: 'card_list_end', reason: cards.length + '/20' }) ]];`, 360, 240 + tests.length * 40, [["parse"]]);
+          line({ ev: 'card_list_end', reason: cards.length + '/20' }) ]];`, 360, 360 + tests.length * 40, [["parse"]]);
 
 fn("parse", "Parse + validate + timestamp", `
 // One line = one JSON object from the edge device
@@ -387,8 +464,9 @@ const allowed = [
 if (!allowed.some(r => new RegExp(r).test(c))) { node.warn('Rejected command: ' + c.replace(/ [0-9]{4}$/, ' ****')); return null; }
 msg.payload = c;                                // serial node appends "\\n"
 node.status({ fill: 'blue', shape: 'dot', text: c.replace(/ [0-9]{4}$/, ' ****') });
-return msg;`, 430, 1640, [["serialOut"]]);
+return msg;`, 430, 1640, [["serialOut", "wsOut"]]);
 add({ id: "serialOut", type: "serial out", z: T, name: "to Arduino", serial: "serialcfg", x: 640, y: 1640, wires: [] });
+add({ id: "wsOut", type: "websocket out", z: T, name: "to Wokwi (bridge)", server: "wsWokwi", client: "", x: 660, y: 1680, wires: [] });
 
 fs.writeFileSync(out, JSON.stringify(nodes, null, 2) + "\n");
 console.log("wrote " + nodes.length + " nodes to " + out);

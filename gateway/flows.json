@@ -297,13 +297,103 @@
     ]
   },
   {
+    "id": "wsWokwi",
+    "type": "websocket-listener",
+    "path": "/ws/wokwi",
+    "wholemsg": "false"
+  },
+  {
+    "id": "wsIn",
+    "type": "websocket in",
+    "z": "tab_gw",
+    "name": "Wokwi simulator (bridge)",
+    "server": "wsWokwi",
+    "client": "",
+    "x": 160,
+    "y": 180,
+    "wires": [
+      [
+        "wokwiSrc"
+      ]
+    ]
+  },
+  {
+    "id": "wokwiSrc",
+    "type": "function",
+    "z": "tab_gw",
+    "name": "mark source",
+    "func": "msg.src = 'wokwi';\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 340,
+    "y": 180,
+    "wires": [
+      [
+        "parse"
+      ]
+    ]
+  },
+  {
+    "id": "httpWokwi",
+    "type": "http in",
+    "z": "tab_gw",
+    "name": "",
+    "url": "/wokwi",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 140,
+    "y": 220,
+    "wires": [
+      [
+        "pageWokwi"
+      ]
+    ]
+  },
+  {
+    "id": "pageWokwi",
+    "type": "template",
+    "z": "tab_gw",
+    "name": "bridge page (relay)",
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "html",
+    "syntax": "plain",
+    "template": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Wokwi bridge</title>\n<style>body{font:15px/1.5 sans-serif;max-width:780px;margin:24px auto;padding:0 16px;color:#222}\na.bm{display:inline-block;padding:6px 12px;background:#2e7d32;color:#fff;border-radius:6px;text-decoration:none;font-weight:bold}\nbutton{padding:6px 12px;font-size:14px}input{width:430px;padding:5px;font-size:14px}\n.box{background:#f3f4f6;border-radius:6px;padding:10px 14px;margin:12px 0}.ok{color:#2e7d32}.bad{color:#c62828}\ntextarea{width:100%;height:120px;font:12px monospace}code{background:#eee;padding:1px 4px}</style></head><body>\n<h2>Wokwi &rarr; gateway bridge</h2>\n<p>Sends the Wokwi simulation's Serial output to this gateway, as if the board were on USB: events and alarms appear on the\n<a href=\"/dashboard\" target=\"_blank\">dashboard</a> and in Telegram, and dashboard commands reach the simulated board.\n<b>Keep this page open</b> while the bridge is in use.</p>\n<div class=\"box\">Gateway: <b id=\"gw\">connecting...</b> &nbsp; Wokwi tab: <b id=\"tab\" class=\"bad\">not connected</b>\n&nbsp; Lines: <b id=\"n\">0</b> &nbsp; Commands: <b id=\"c\">0</b></div>\n<ol>\n<li>Once: drag this button to the bookmarks bar (Ctrl+Shift+B shows the bar): <a class=\"bm\" href=\"javascript:%2F%2F%20Wokwi%20-%3E%20gateway%20bridge%20(for%20demos%20without%20the%20real%20board).%0A%2F%2F%20Runs%20inside%20the%20wokwi.com%20tab%20(started%20with%20the%20bookmark%20from%20http%3A%2F%2F127.0.0.1%3A1880%2Fwokwi).%0A%2F%2F%20It%20reads%20new%20lines%20from%20Wokwi's%20Serial%20Monitor%20and%20hands%20them%20to%20the%20gateway%20page%20that%20opened%20this%20tab%3B%0A%2F%2F%20that%20page%20forwards%20them%20to%20the%20gateway%20over%20WebSocket%2C%20exactly%20like%20the%20USB%20serial%20port%20would%2C%0A%2F%2F%20and%20sends%20dashboard%20commands%20back%2C%20which%20are%20typed%20into%20the%20Serial%20Monitor%20input.%0A%2F%2F%20Browsers%20do%20not%20let%20a%20public%20site%20(wokwi.com)%20connect%20to%20localhost%20directly%2C%20but%20two%20windows%0A%2F%2F%20can%20always%20talk%20with%20postMessage%2C%20so%20the%20gateway%20page%20acts%20as%20the%20relay.%0A(function%20()%20%7B%0A%20%20const%20GW%20%3D%20%22http%3A%2F%2F127.0.0.1%3A1880%22%3B%0A%20%20if%20(window.__wokwiBridge)%20%7B%20window.__wokwiBridge.stop()%3B%20%7D%0A%0A%20%20const%20badge%20%3D%20document.createElement(%22div%22)%3B%0A%20%20badge.style.cssText%20%3D%20%22position%3Afixed%3Bright%3A12px%3Bbottom%3A12px%3Bz-index%3A99999%3Bpadding%3A6px%2010px%3Bborder-radius%3A6px%3B%22%20%2B%0A%20%20%20%20%22font%3A12px%20sans-serif%3Bcolor%3A%23fff%3Bbackground%3A%23666%3Bbox-shadow%3A0%202px%206px%20rgba(0%2C0%2C0%2C.4)%3Bcursor%3Apointer%22%3B%0A%20%20badge.title%20%3D%20%22Wokwi%20-%3E%20gateway%20bridge.%20Click%20to%20stop.%22%3B%0A%20%20document.body.appendChild(badge)%3B%0A%20%20const%20show%20%3D%20(text%2C%20color)%20%3D%3E%20%7B%20badge.textContent%20%3D%20%22Gateway%20bridge%3A%20%22%20%2B%20text%3B%20badge.style.background%20%3D%20color%3B%20%7D%3B%0A%0A%20%20let%20linked%20%3D%20false%2C%20seen%20%3D%20-1%2C%20sent%20%3D%200%3B%0A%20%20const%20relay%20%3D%20()%20%3D%3E%20window.opener%3B%0A%20%20const%20monitor%20%3D%20()%20%3D%3E%20document.querySelector('%5Bclass*%3D%22serial-monitor_monitorContainer%22%5D%20pre')%3B%0A%20%20const%20input%20%3D%20()%20%3D%3E%20document.querySelector('%5Bclass*%3D%22serial-monitor_serialMonitor%22%5D%20input')%3B%0A%0A%20%20function%20onMessage(e)%20%7B%0A%20%20%20%20if%20(e.origin%20!%3D%3D%20GW%20%7C%7C%20!e.data%20%7C%7C%20typeof%20e.data%20!%3D%3D%20%22object%22)%20return%3B%0A%20%20%20%20if%20(e.data.type%20%3D%3D%3D%20%22status%22)%20%7B%0A%20%20%20%20%20%20linked%20%3D%20!!e.data.ok%3B%0A%20%20%20%20%20%20if%20(linked%20%26%26%20seen%20%3C%200)%20%7B%20const%20pre%20%3D%20monitor()%3B%20seen%20%3D%20pre%20%3F%20pre.textContent.length%20%3A%200%3B%20%7D%20%20%20%2F%2F%20skip%20old%20lines%0A%20%20%20%20%7D%0A%20%20%20%20if%20(e.data.type%20%3D%3D%3D%20%22cmd%22)%20typeCommand(String(e.data.cmd))%3B%0A%20%20%7D%0A%20%20window.addEventListener(%22message%22%2C%20onMessage)%3B%0A%0A%20%20const%20timer%20%3D%20setInterval(()%20%3D%3E%20%7B%0A%20%20%20%20const%20r%20%3D%20relay()%3B%0A%20%20%20%20if%20(!r%20%7C%7C%20r.closed)%20%7B%0A%20%20%20%20%20%20linked%20%3D%20false%3B%0A%20%20%20%20%20%20show(%22open%20this%20project%20from%20%22%20%2B%20GW%20%2B%20%22%2Fwokwi%22%2C%20%22%23c62828%22)%3B%0A%20%20%20%20%20%20return%3B%0A%20%20%20%20%7D%0A%20%20%20%20r.postMessage(%7B%20type%3A%20%22hello%22%20%7D%2C%20GW)%3B%0A%20%20%20%20if%20(!linked)%20%7B%20show(%22gateway%20not%20running%22%2C%20%22%23c62828%22)%3B%20return%3B%20%7D%0A%20%20%20%20const%20pre%20%3D%20monitor()%3B%0A%20%20%20%20if%20(!pre)%20%7B%20show(%22open%20the%20Serial%20Monitor%22%2C%20%22%23b26a00%22)%3B%20return%3B%20%7D%0A%20%20%20%20const%20text%20%3D%20pre.textContent%3B%0A%20%20%20%20if%20(text.length%20%3C%20seen)%20seen%20%3D%200%3B%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%2F%2F%20simulation%20restarted%3A%20the%20monitor%20was%20cleared%0A%20%20%20%20const%20end%20%3D%20text.lastIndexOf(%22%5Cn%22)%20%2B%201%3B%20%20%20%20%20%20%20%20%20%20%2F%2F%20only%20complete%20lines%0A%20%20%20%20if%20(end%20%3E%20seen)%20%7B%0A%20%20%20%20%20%20for%20(const%20line%20of%20text.slice(seen%2C%20end).split(%2F%5Cr%3F%5Cn%2F))%20%7B%0A%20%20%20%20%20%20%20%20const%20l%20%3D%20line.trim()%3B%0A%20%20%20%20%20%20%20%20if%20(l.startsWith(%22%7B%22))%20%7B%20r.postMessage(%7B%20type%3A%20%22line%22%2C%20line%3A%20l%20%7D%2C%20GW)%3B%20sent%2B%2B%3B%20%7D%0A%20%20%20%20%20%20%7D%0A%20%20%20%20%20%20seen%20%3D%20end%3B%0A%20%20%20%20%7D%0A%20%20%20%20show(%22connected%2C%20%22%20%2B%20sent%20%2B%20%22%20lines%20sent%22%2C%20%22%232e7d32%22)%3B%0A%20%20%7D%2C%20250)%3B%0A%0A%20%20%2F%2F%20gateway%20-%3E%20Serial%20Monitor%20input%20(a%20command%20such%20as%20%22OPEN%22)%0A%20%20function%20typeCommand(cmd)%20%7B%0A%20%20%20%20const%20el%20%3D%20input()%3B%0A%20%20%20%20if%20(!el)%20%7B%20show(%22open%20the%20Serial%20Monitor%20to%20receive%20commands%22%2C%20%22%23c62828%22)%3B%20return%3B%20%7D%0A%20%20%20%20const%20setter%20%3D%20Object.getOwnPropertyDescriptor(HTMLInputElement.prototype%2C%20%22value%22).set%3B%0A%20%20%20%20setter.call(el%2C%20cmd)%3B%0A%20%20%20%20el.dispatchEvent(new%20Event(%22input%22%2C%20%7B%20bubbles%3A%20true%20%7D))%3B%0A%20%20%20%20%2F%2F%20Wokwi%20sends%20the%20line%20on%20%22keypress%22%20Enter%20(checked%20on%20wokwi.com%2C%20Dec%202026)%0A%20%20%20%20el.dispatchEvent(new%20KeyboardEvent(%22keypress%22%2C%20%7B%20key%3A%20%22Enter%22%2C%20code%3A%20%22Enter%22%2C%20keyCode%3A%2013%2C%20which%3A%2013%2C%20charCode%3A%2013%2C%20bubbles%3A%20true%20%7D))%3B%0A%20%20%7D%0A%0A%20%20window.__wokwiBridge%20%3D%20%7B%0A%20%20%20%20stop()%20%7B%20clearInterval(timer)%3B%20window.removeEventListener(%22message%22%2C%20onMessage)%3B%20badge.remove()%3B%20delete%20window.__wokwiBridge%3B%20%7D%0A%20%20%7D%3B%0A%20%20badge.onclick%20%3D%20()%20%3D%3E%20window.__wokwiBridge.stop()%3B%0A%7D)()%3B%0A\">Wokwi &rarr; gateway</a></li>\n<li>Wokwi project link: <input id=\"url\" placeholder=\"https://wokwi.com/projects/...\"> <button id=\"open\">Open Wokwi</button><br>\nThe project has to be opened with this button, so that the Wokwi tab can talk to this page.</li>\n<li>In the Wokwi tab start the simulation, then click the bookmark. The badge <b>Gateway bridge: connected</b> appears in the bottom-right corner.\nAfter reloading the Wokwi tab click the bookmark again.</li>\n</ol>\n<p>Without a bookmark: in the Wokwi tab press F12 &rarr; Console, paste the script below and press Enter\n(Chrome asks to type <code>allow pasting</code> the first time).</p>\n<textarea readonly>// Wokwi -&gt; gateway bridge (for demos without the real board).\n// Runs inside the wokwi.com tab (started with the bookmark from http://127.0.0.1:1880/wokwi).\n// It reads new lines from Wokwi's Serial Monitor and hands them to the gateway page that opened this tab;\n// that page forwards them to the gateway over WebSocket, exactly like the USB serial port would,\n// and sends dashboard commands back, which are typed into the Serial Monitor input.\n// Browsers do not let a public site (wokwi.com) connect to localhost directly, but two windows\n// can always talk with postMessage, so the gateway page acts as the relay.\n(function () {\n  const GW = &quot;http://127.0.0.1:1880&quot;;\n  if (window.__wokwiBridge) { window.__wokwiBridge.stop(); }\n\n  const badge = document.createElement(&quot;div&quot;);\n  badge.style.cssText = &quot;position:fixed;right:12px;bottom:12px;z-index:99999;padding:6px 10px;border-radius:6px;&quot; +\n    &quot;font:12px sans-serif;color:#fff;background:#666;box-shadow:0 2px 6px rgba(0,0,0,.4);cursor:pointer&quot;;\n  badge.title = &quot;Wokwi -&gt; gateway bridge. Click to stop.&quot;;\n  document.body.appendChild(badge);\n  const show = (text, color) =&gt; { badge.textContent = &quot;Gateway bridge: &quot; + text; badge.style.background = color; };\n\n  let linked = false, seen = -1, sent = 0;\n  const relay = () =&gt; window.opener;\n  const monitor = () =&gt; document.querySelector('[class*=&quot;serial-monitor_monitorContainer&quot;] pre');\n  const input = () =&gt; document.querySelector('[class*=&quot;serial-monitor_serialMonitor&quot;] input');\n\n  function onMessage(e) {\n    if (e.origin !== GW || !e.data || typeof e.data !== &quot;object&quot;) return;\n    if (e.data.type === &quot;status&quot;) {\n      linked = !!e.data.ok;\n      if (linked &amp;&amp; seen &lt; 0) { const pre = monitor(); seen = pre ? pre.textContent.length : 0; }   // skip old lines\n    }\n    if (e.data.type === &quot;cmd&quot;) typeCommand(String(e.data.cmd));\n  }\n  window.addEventListener(&quot;message&quot;, onMessage);\n\n  const timer = setInterval(() =&gt; {\n    const r = relay();\n    if (!r || r.closed) {\n      linked = false;\n      show(&quot;open this project from &quot; + GW + &quot;/wokwi&quot;, &quot;#c62828&quot;);\n      return;\n    }\n    r.postMessage({ type: &quot;hello&quot; }, GW);\n    if (!linked) { show(&quot;gateway not running&quot;, &quot;#c62828&quot;); return; }\n    const pre = monitor();\n    if (!pre) { show(&quot;open the Serial Monitor&quot;, &quot;#b26a00&quot;); return; }\n    const text = pre.textContent;\n    if (text.length &lt; seen) seen = 0;                // simulation restarted: the monitor was cleared\n    const end = text.lastIndexOf(&quot;\\n&quot;) + 1;          // only complete lines\n    if (end &gt; seen) {\n      for (const line of text.slice(seen, end).split(/\\r?\\n/)) {\n        const l = line.trim();\n        if (l.startsWith(&quot;{&quot;)) { r.postMessage({ type: &quot;line&quot;, line: l }, GW); sent++; }\n      }\n      seen = end;\n    }\n    show(&quot;connected, &quot; + sent + &quot; lines sent&quot;, &quot;#2e7d32&quot;);\n  }, 250);\n\n  // gateway -&gt; Serial Monitor input (a command such as &quot;OPEN&quot;)\n  function typeCommand(cmd) {\n    const el = input();\n    if (!el) { show(&quot;open the Serial Monitor to receive commands&quot;, &quot;#c62828&quot;); return; }\n    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, &quot;value&quot;).set;\n    setter.call(el, cmd);\n    el.dispatchEvent(new Event(&quot;input&quot;, { bubbles: true }));\n    // Wokwi sends the line on &quot;keypress&quot; Enter (checked on wokwi.com, Dec 2026)\n    el.dispatchEvent(new KeyboardEvent(&quot;keypress&quot;, { key: &quot;Enter&quot;, code: &quot;Enter&quot;, keyCode: 13, which: 13, charCode: 13, bubbles: true }));\n  }\n\n  window.__wokwiBridge = {\n    stop() { clearInterval(timer); window.removeEventListener(&quot;message&quot;, onMessage); badge.remove(); delete window.__wokwiBridge; }\n  };\n  badge.onclick = () =&gt; window.__wokwiBridge.stop();\n})();\n</textarea>\n<script>\nconst WOKWI = 'https://wokwi.com';\nlet ws = null, tab = null, lines = 0, cmds = 0, lastHello = 0;\nconst $ = (id) => document.getElementById(id);\nconst tell = (m) => { if (tab && !tab.closed) tab.postMessage(m, WOKWI); };\nconst gwOk = () => !!ws && ws.readyState === 1;\n$('url').value = localStorage.getItem('wokwiUrl') || '';\n$('open').onclick = () => {\n  const u = $('url').value.trim();\n  if (u.indexOf(WOKWI + '/projects/') !== 0) { alert('Paste the link of your Wokwi project, e.g. https://wokwi.com/projects/123456'); return; }\n  localStorage.setItem('wokwiUrl', u);\n  tab = window.open(u, 'wokwi-sim');\n};\nfunction connect() {\n  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/wokwi');\n  ws.onopen = () => { $('gw').textContent = 'connected'; $('gw').className = 'ok'; tell({ type: 'status', ok: true }); };\n  ws.onclose = () => { $('gw').textContent = 'not running, retrying'; $('gw').className = 'bad'; tell({ type: 'status', ok: false }); setTimeout(connect, 3000); };\n  ws.onmessage = (e) => { cmds++; $('c').textContent = cmds; tell({ type: 'cmd', cmd: String(e.data) }); };\n}\nwindow.addEventListener('message', (e) => {\n  if (e.origin !== WOKWI || !e.data || typeof e.data !== 'object') return;   // only the Wokwi tab\n  tab = e.source;\n  if (e.data.type === 'hello') { lastHello = Date.now(); tell({ type: 'status', ok: gwOk() }); }\n  if (e.data.type === 'line' && gwOk() && typeof e.data.line === 'string' && e.data.line.length < 512) {\n    ws.send(e.data.line); lines++; $('n').textContent = lines;\n  }\n});\nsetInterval(() => {\n  const on = Date.now() - lastHello < 2000;\n  $('tab').textContent = on ? 'connected' : 'not connected'; $('tab').className = on ? 'ok' : 'bad';\n}, 500);\nconnect();\n</script>\n<p>The gateway, this page and Wokwi must be in one browser on the same PC. A real board on the COM port keeps working at the same time.</p>\n</body></html>",
+    "output": "str",
+    "x": 330,
+    "y": 220,
+    "wires": [
+      [
+        "respWokwi"
+      ]
+    ]
+  },
+  {
+    "id": "respWokwi",
+    "type": "http response",
+    "z": "tab_gw",
+    "name": "",
+    "statusCode": "",
+    "headers": {
+      "content-type": "text/html; charset=utf-8"
+    },
+    "x": 520,
+    "y": 220,
+    "wires": []
+  },
+  {
     "id": "c_test",
     "type": "comment",
     "z": "tab_gw",
     "name": "Test events (no hardware needed)",
     "info": "",
     "x": 170,
-    "y": 200,
+    "y": 320,
     "wires": []
   },
   {
@@ -329,7 +419,7 @@
     "payload": "{\"dev\":\"door1\",\"ev\":\"boot\",\"fails\":0,\"t\":1169}",
     "payloadType": "str",
     "x": 180,
-    "y": 240,
+    "y": 360,
     "wires": [
       [
         "parse"
@@ -359,7 +449,7 @@
     "payload": "{\"dev\":\"door1\",\"ev\":\"status\",\"state\":\"idle\",\"lock\":\"locked\",\"door\":\"closed\",\"fails\":0,\"t\":1247}",
     "payloadType": "str",
     "x": 180,
-    "y": 280,
+    "y": 400,
     "wires": [
       [
         "parse"
@@ -389,7 +479,7 @@
     "payload": "{\"dev\":\"door1\",\"ev\":\"access_granted\",\"uid\":\"01:02:03:04\",\"user\":\"Admin\",\"reason\":\"rfid+pin\",\"fails\":0,\"t\":57307}",
     "payloadType": "str",
     "x": 180,
-    "y": 320,
+    "y": 440,
     "wires": [
       [
         "parse"
@@ -419,7 +509,7 @@
     "payload": "{\"dev\":\"door1\",\"ev\":\"door_opened\",\"fails\":0,\"t\":58100}",
     "payloadType": "str",
     "x": 180,
-    "y": 360,
+    "y": 480,
     "wires": [
       [
         "parse"
@@ -449,7 +539,7 @@
     "payload": "{\"dev\":\"door1\",\"ev\":\"door_closed\",\"fails\":0,\"t\":61200}",
     "payloadType": "str",
     "x": 180,
-    "y": 400,
+    "y": 520,
     "wires": [
       [
         "parse"
@@ -479,7 +569,7 @@
     "payload": "{\"dev\":\"door1\",\"ev\":\"access_denied\",\"uid\":\"55:66:77:88\",\"reason\":\"unknown_card\",\"fails\":1,\"t\":68284}",
     "payloadType": "str",
     "x": 180,
-    "y": 440,
+    "y": 560,
     "wires": [
       [
         "parse"
@@ -509,7 +599,7 @@
     "payload": "{\"dev\":\"door1\",\"ev\":\"access_denied\",\"uid\":\"11:22:33:44\",\"user\":\"Engineer\",\"reason\":\"wrong_pin\",\"fails\":2,\"t\":71207}",
     "payloadType": "str",
     "x": 180,
-    "y": 480,
+    "y": 600,
     "wires": [
       [
         "parse"
@@ -539,7 +629,7 @@
     "payload": "{\"dev\":\"door1\",\"ev\":\"alarm\",\"reason\":\"forced_entry\",\"fails\":0,\"t\":102033}",
     "payloadType": "str",
     "x": 180,
-    "y": 520,
+    "y": 640,
     "wires": [
       [
         "parse"
@@ -569,7 +659,7 @@
     "payload": "{\"dev\":\"door1\",\"ev\":\"alarm\",\"reason\":\"too_many_failures\",\"fails\":3,\"t\":75364}",
     "payloadType": "str",
     "x": 180,
-    "y": 560,
+    "y": 680,
     "wires": [
       [
         "parse"
@@ -594,7 +684,7 @@
     "payload": "",
     "payloadType": "date",
     "x": 170,
-    "y": 600,
+    "y": 720,
     "wires": [
       [
         "testCards"
@@ -614,7 +704,7 @@
     "finalize": "",
     "libs": [],
     "x": 360,
-    "y": 600,
+    "y": 720,
     "wires": [
       [
         "parse"
@@ -1912,7 +2002,8 @@
     "y": 1640,
     "wires": [
       [
-        "serialOut"
+        "serialOut",
+        "wsOut"
       ]
     ]
   },
@@ -1924,6 +2015,17 @@
     "serial": "serialcfg",
     "x": 640,
     "y": 1640,
+    "wires": []
+  },
+  {
+    "id": "wsOut",
+    "type": "websocket out",
+    "z": "tab_gw",
+    "name": "to Wokwi (bridge)",
+    "server": "wsWokwi",
+    "client": "",
+    "x": 660,
+    "y": 1680,
     "wires": []
   }
 ]
