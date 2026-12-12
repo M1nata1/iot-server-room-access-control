@@ -47,6 +47,7 @@ IoT-проект по курсу «Internet of Things» (CSS-4009). Дверь �
 firmware/door_controller/door_controller.ino   прошивка Arduino Uno (edge)
 simulation/wokwi/diagram.json                  схема для симулятора Wokwi
 simulation/wokwi/libraries.txt                 библиотеки для Wokwi
+simulation/wokwi/build-diagram.js              генератор клавиатуры S1–S16 в diagram.json
 gateway/                                       шлюз на Node-RED
   package.json, package-lock.json              точные версии всех пакетов
   settings.js                                  настройки Node-RED (читает config.json)
@@ -141,7 +142,10 @@ HC-06 занимает тот же аппаратный UART, что и USB, п�
   - Key Fob (C0:FF:EE:99): Tech, PIN `2468`.
   - Red Card (AA:BB:CC:DD): отозванная карта ExStaff.
   - Yellow Card: неизвестная карта.
-- **PIN:** набирается на клавиатуре, затем `#`. `*` стирает ввод, `D` отменяет.
+- **PIN:** в Wokwi нет готового модуля из 16 тактовых кнопок, поэтому клавиатура собрана из 16 кнопок 6 мм с подписями S1–S16.
+  Они соединены в такую же матрицу 4×4 и подключены к тем же пинам, что и настоящий модуль.
+  Нажимайте кнопки мышью: PIN `1234` — это S1, S2, S3, S5, затем S15 (`#`). S13 (`*`) стирает ввод, S16 (`D`) отменяет.
+  Дребезг контактов в симуляции отключён (`"bounce": "0"`), потому что библиотека Keypad подавляет его программно, а с дребезгом симуляция сильно тормозит.
 - **Дверь:** переключатель. Положение «замкнуто на GND» означает «дверь закрыта».
 - **Движение:** щёлкните по PIR и нажмите «Simulate motion».
 - **Команды шлюза:** введите в поле Serial Monitor `OPEN`, `LOCK`, `STATUS`, `BLOCK 11:22:33:44` или `UNBLOCK 11:22:33:44`.
