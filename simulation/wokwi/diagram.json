@@ -247,27 +247,16 @@
         "key": "D",
         "bounce": "0"
       }
+    },
+    {
+      "type": "wokwi-breadboard",
+      "id": "bb1",
+      "top": 420,
+      "left": -330,
+      "attrs": {}
     }
   ],
   "connections": [
-    [
-      "rfid1:3.3V",
-      "uno:3.3V",
-      "red",
-      []
-    ],
-    [
-      "rfid1:RST",
-      "uno:3.3V",
-      "orange",
-      []
-    ],
-    [
-      "rfid1:GND",
-      "uno:GND.1",
-      "black",
-      []
-    ],
     [
       "rfid1:SDA",
       "uno:10",
@@ -293,18 +282,6 @@
       []
     ],
     [
-      "lcd1:GND",
-      "uno:GND.1",
-      "black",
-      []
-    ],
-    [
-      "lcd1:VCC",
-      "uno:5V",
-      "red",
-      []
-    ],
-    [
       "lcd1:SDA",
       "uno:A4",
       "green",
@@ -317,27 +294,9 @@
       []
     ],
     [
-      "servo1:GND",
-      "uno:GND.3",
-      "black",
-      []
-    ],
-    [
-      "servo1:V+",
-      "uno:5V",
-      "red",
-      []
-    ],
-    [
       "servo1:PWM",
       "uno:A1",
       "orange",
-      []
-    ],
-    [
-      "bz1:1",
-      "uno:GND.3",
-      "black",
       []
     ],
     [
@@ -347,27 +306,9 @@
       []
     ],
     [
-      "pir1:VCC",
-      "uno:5V",
-      "red",
-      []
-    ],
-    [
-      "pir1:GND",
-      "uno:GND.2",
-      "black",
-      []
-    ],
-    [
       "pir1:OUT",
       "uno:9",
       "green",
-      []
-    ],
-    [
-      "door:1",
-      "uno:GND.2",
-      "black",
       []
     ],
     [
@@ -566,6 +507,96 @@
       "s12:2.l",
       "s16:2.l",
       "#9370db",
+      []
+    ],
+    [
+      "lcd1:VCC",
+      "bb1:tp.20",
+      "red",
+      []
+    ],
+    [
+      "lcd1:GND",
+      "bb1:tn.20",
+      "black",
+      []
+    ],
+    [
+      "servo1:V+",
+      "bb1:tp.40",
+      "red",
+      []
+    ],
+    [
+      "servo1:GND",
+      "bb1:tn.40",
+      "black",
+      []
+    ],
+    [
+      "pir1:VCC",
+      "bb1:tp.10",
+      "red",
+      []
+    ],
+    [
+      "pir1:GND",
+      "bb1:tn.10",
+      "black",
+      []
+    ],
+    [
+      "bz1:1",
+      "bb1:tn.30",
+      "black",
+      []
+    ],
+    [
+      "door:1",
+      "bb1:tn.25",
+      "black",
+      []
+    ],
+    [
+      "rfid1:3.3V",
+      "bb1:bp.5",
+      "orange",
+      []
+    ],
+    [
+      "rfid1:GND",
+      "bb1:bn.5",
+      "black",
+      []
+    ],
+    [
+      "rfid1:RST",
+      "bb1:bp.7",
+      "orange",
+      []
+    ],
+    [
+      "uno:5V",
+      "bb1:tp.1",
+      "red",
+      []
+    ],
+    [
+      "uno:GND.2",
+      "bb1:tn.1",
+      "black",
+      []
+    ],
+    [
+      "uno:3.3V",
+      "bb1:bp.1",
+      "orange",
+      []
+    ],
+    [
+      "uno:GND.3",
+      "bb1:bn.1",
+      "black",
       []
     ]
   ],
