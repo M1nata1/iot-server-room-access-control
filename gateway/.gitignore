@@ -1,0 +1,7 @@
+node_modules/
+config.json
+*.db
+.config.*.json
+.config.*.json.backup
+.flows*.backup
+lib/

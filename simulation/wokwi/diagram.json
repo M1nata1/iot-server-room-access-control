@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "author": "Server room access control (RFID + PIN)",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 0, "left": 0, "attrs": {} },
+    { "type": "board-mfrc522", "id": "rfid1", "top": -230, "left": -260, "attrs": {} },
+    { "type": "wokwi-lcd1602", "id": "lcd1", "top": -230, "left": 20, "attrs": { "pins": "i2c" } },
+    { "type": "wokwi-membrane-keypad", "id": "keypad1", "top": -140, "left": 400, "attrs": {} },
+    { "type": "wokwi-servo", "id": "servo1", "top": 290, "left": 340, "attrs": {} },
+    { "type": "wokwi-buzzer", "id": "bz1", "top": 280, "left": 190, "attrs": { "volume": "0.1" } },
+    { "type": "wokwi-pir-motion-sensor", "id": "pir1", "top": 280, "left": -170, "attrs": {} },
+    { "type": "wokwi-slide-switch", "id": "door", "top": 300, "left": 40, "attrs": {} }
+  ],
+  "connections": [
+    [ "rfid1:3.3V", "uno:3.3V", "red", [] ],
+    [ "rfid1:RST", "uno:3.3V", "orange", [] ],
+    [ "rfid1:GND", "uno:GND.1", "black", [] ],
+    [ "rfid1:SDA", "uno:10", "violet", [] ],
+    [ "rfid1:SCK", "uno:13", "blue", [] ],
+    [ "rfid1:MOSI", "uno:11", "green", [] ],
+    [ "rfid1:MISO", "uno:12", "gold", [] ],
+
+    [ "lcd1:GND", "uno:GND.1", "black", [] ],
+    [ "lcd1:VCC", "uno:5V", "red", [] ],
+    [ "lcd1:SDA", "uno:A4", "green", [] ],
+    [ "lcd1:SCL", "uno:A5", "blue", [] ],
+
+    [ "keypad1:R1", "uno:8", "orange", [] ],
+    [ "keypad1:R2", "uno:7", "orange", [] ],
+    [ "keypad1:R3", "uno:6", "orange", [] ],
+    [ "keypad1:R4", "uno:5", "orange", [] ],
+    [ "keypad1:C1", "uno:4", "purple", [] ],
+    [ "keypad1:C2", "uno:3", "purple", [] ],
+    [ "keypad1:C3", "uno:2", "purple", [] ],
+    [ "keypad1:C4", "uno:A0", "purple", [] ],
+
+    [ "servo1:GND", "uno:GND.3", "black", [] ],
+    [ "servo1:V+", "uno:5V", "red", [] ],
+    [ "servo1:PWM", "uno:A1", "orange", [] ],
+
+    [ "bz1:1", "uno:GND.3", "black", [] ],
+    [ "bz1:2", "uno:A2", "red", [] ],
+
+    [ "pir1:VCC", "uno:5V", "red", [] ],
+    [ "pir1:GND", "uno:GND.2", "black", [] ],
+    [ "pir1:OUT", "uno:9", "green", [] ],
+
+    [ "door:1", "uno:GND.2", "black", [] ],
+    [ "door:2", "uno:A3", "cyan", [] ]
+  ],
+  "dependencies": {}
+}

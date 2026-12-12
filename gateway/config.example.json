@@ -1,0 +1,10 @@
+{
+    "SERIAL_PORT":  "COM3",
+    "SERIAL_BAUD":  "9600",
+    "MQTT_PORT":  "1883",
+    "MQTT_USER":  "door1",
+    "MQTT_PASS":  "change-me",
+    "TELEGRAM_TOKEN":  "",
+    "TELEGRAM_CHAT_ID":  "",
+    "DEVICE_TIMEOUT_S":  "45"
+}

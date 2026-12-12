@@ -1,0 +1,1543 @@
+[
+    {
+        "id": "tab_gw",
+        "type": "tab",
+        "label": "Door gateway",
+        "disabled": false,
+        "info": "Server room access control gateway.\nSerial (Arduino) -> MQTT (Aedes broker) -> SQLite log -> Dashboard 2.0 -> Telegram.\nDownlink: dashboard -> MQTT cmd topic -> Serial."
+    },
+    {
+        "id": "broker",
+        "type": "aedes broker",
+        "z": "tab_gw",
+        "name": "MQTT broker (Aedes)",
+        "mqtt_port": 1883,
+        "mqtt_ws_bind": "port",
+        "mqtt_ws_port": null,
+        "mqtt_ws_path": "",
+        "cert": "",
+        "key": "",
+        "ca": "",
+        "certname": "",
+        "keyname": "",
+        "caname": "",
+        "persistence_bind": "memory",
+        "dburl": "",
+        "persist_to_file": false,
+        "usetls": false,
+        "x": 160,
+        "y": 40,
+        "wires": [
+            [],
+            []
+        ]
+    },
+    {
+        "id": "mqttcfg",
+        "type": "mqtt-broker",
+        "name": "local broker",
+        "broker": "127.0.0.1",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "verifyservercert": false,
+        "compatmode": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": 0
+    },
+    {
+        "id": "serialcfg",
+        "type": "serial-port",
+        "name": "Arduino",
+        "serialport": "${SERIAL_PORT}",
+        "serialbaud": "${SERIAL_BAUD}",
+        "databits": 8,
+        "parity": "none",
+        "stopbits": 1,
+        "waitfor": "",
+        "dtr": "none",
+        "rts": "none",
+        "cts": "none",
+        "dsr": "none",
+        "newline": "\\n",
+        "bin": "false",
+        "out": "char",
+        "addchar": "\\n",
+        "responsetimeout": 10000
+    },
+    {
+        "id": "dbcfg",
+        "type": "sqlitedb",
+        "db": "access_log.db",
+        "mode": "RWC"
+    },
+    {
+        "id": "ui_base",
+        "type": "ui-base",
+        "name": "Access Control",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false
+    },
+    {
+        "id": "ui_theme",
+        "type": "ui-theme",
+        "name": "Default",
+        "colors": {
+            "surface": "#1f2937",
+            "primary": "#0d74ce",
+            "bgPage": "#f3f4f6",
+            "groupBg": "#ffffff",
+            "groupOutline": "#d9d9e0"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "6px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "ui_page",
+        "type": "ui-page",
+        "name": "Server room",
+        "ui": "ui_base",
+        "path": "/",
+        "icon": "shield-lock",
+        "layout": "grid",
+        "theme": "ui_theme",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": 0,
+                "cols": 3
+            },
+            {
+                "name": "Tablet",
+                "px": 576,
+                "cols": 6
+            },
+            {
+                "name": "Small Desktop",
+                "px": 768,
+                "cols": 9
+            },
+            {
+                "name": "Desktop",
+                "px": 1024,
+                "cols": 12
+            }
+        ],
+        "tabs": [],
+        "untabbedGroups": "tabs",
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "g_status",
+        "type": "ui-group",
+        "name": "Door status",
+        "page": "ui_page",
+        "width": 4,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "g_ctrl",
+        "type": "ui-group",
+        "name": "Remote control",
+        "page": "ui_page",
+        "width": 4,
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "g_today",
+        "type": "ui-group",
+        "name": "Today",
+        "page": "ui_page",
+        "width": 4,
+        "height": 1,
+        "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "g_log",
+        "type": "ui-group",
+        "name": "Access log (last 50)",
+        "page": "ui_page",
+        "width": 12,
+        "height": 1,
+        "order": 4,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "c1",
+        "type": "comment",
+        "z": "tab_gw",
+        "name": "1. Uplink: Arduino (Serial) -> parse -> MQTT publish",
+        "info": "Each line from the Arduino is one JSON object. The gateway validates it, adds a real timestamp and publishes it to MQTT:\n- access/serverroom/<dev>/event  (QoS 1)\n- access/serverroom/<dev>/alarm  (QoS 1)\n- access/serverroom/<dev>/status (QoS 1, retained)",
+        "x": 230,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "serialIn",
+        "type": "serial in",
+        "z": "tab_gw",
+        "name": "Arduino USB / HC-06",
+        "serial": "serialcfg",
+        "x": 160,
+        "y": 140,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "c_test",
+        "type": "comment",
+        "z": "tab_gw",
+        "name": "Test events (no hardware needed)",
+        "info": "",
+        "x": 170,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "test0",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "TEST: boot",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "src",
+                "v": "test",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"dev\":\"door1\",\"ev\":\"boot\",\"fails\":0,\"t\":1169}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 240,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "test1",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "TEST: status idle",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "src",
+                "v": "test",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"dev\":\"door1\",\"ev\":\"status\",\"state\":\"idle\",\"lock\":\"locked\",\"door\":\"closed\",\"fails\":0,\"t\":1247}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 280,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "test2",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "TEST: card + PIN ok",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "src",
+                "v": "test",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"dev\":\"door1\",\"ev\":\"access_granted\",\"uid\":\"01:02:03:04\",\"user\":\"Admin\",\"reason\":\"rfid+pin\",\"fails\":0,\"t\":57307}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 320,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "test3",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "TEST: door opened",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "src",
+                "v": "test",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"dev\":\"door1\",\"ev\":\"door_opened\",\"fails\":0,\"t\":58100}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 360,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "test4",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "TEST: door closed",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "src",
+                "v": "test",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"dev\":\"door1\",\"ev\":\"door_closed\",\"fails\":0,\"t\":61200}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 400,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "test5",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "TEST: unknown card",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "src",
+                "v": "test",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"dev\":\"door1\",\"ev\":\"access_denied\",\"uid\":\"55:66:77:88\",\"reason\":\"unknown_card\",\"fails\":1,\"t\":68284}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 440,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "test6",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "TEST: wrong PIN",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "src",
+                "v": "test",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"dev\":\"door1\",\"ev\":\"access_denied\",\"uid\":\"11:22:33:44\",\"user\":\"Engineer\",\"reason\":\"wrong_pin\",\"fails\":2,\"t\":71207}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 480,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "test7",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "TEST: ALARM forced entry",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "src",
+                "v": "test",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"dev\":\"door1\",\"ev\":\"alarm\",\"reason\":\"forced_entry\",\"fails\":0,\"t\":102033}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 520,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "test8",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "TEST: ALARM 3 failures",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "src",
+                "v": "test",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"dev\":\"door1\",\"ev\":\"alarm\",\"reason\":\"too_many_failures\",\"fails\":3,\"t\":75364}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 560,
+        "wires": [
+            [
+                "parse"
+            ]
+        ]
+    },
+    {
+        "id": "parse",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Parse + validate + timestamp",
+        "func": "\n// One line = one JSON object from the edge device\nlet line = msg.payload;\nif (Buffer.isBuffer(line)) line = line.toString();\nif (typeof line === 'string') {\n    line = line.trim();\n    if (!line) return null;\n    try { line = JSON.parse(line); }\n    catch (e) { node.warn('Not JSON, ignored: ' + line); return null; }\n}\nconst ev = line;\nif (!ev || typeof ev !== 'object' || !ev.dev || !ev.ev) {\n    node.warn('Missing \"dev\" or \"ev\" field, ignored');\n    return null;\n}\n// sanitize the device id (used in the MQTT topic)\nev.dev = String(ev.dev).replace(/[^A-Za-z0-9_-]/g, '');\nev.ts = new Date().toISOString();         // real time added at the gateway (fog)\nev.src = msg.src || 'serial';\n\nflow.set('lastSeen', Date.now());\n\nconst kind = ev.ev === 'status' ? 'status' : (ev.ev === 'alarm' ? 'alarm' : 'event');\nmsg.topic = 'access/serverroom/' + ev.dev + '/' + kind;\nmsg.payload = ev;\nmsg.qos = 1;\nmsg.retain = (kind === 'status');\nnode.status({ fill: kind === 'alarm' ? 'red' : 'green', shape: 'dot', text: ev.ev + ' @ ' + new Date().toLocaleTimeString() });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 480,
+        "y": 140,
+        "wires": [
+            [
+                "mqttOutUp"
+            ]
+        ]
+    },
+    {
+        "id": "mqttOutUp",
+        "type": "mqtt out",
+        "z": "tab_gw",
+        "name": "publish event",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "mqttcfg",
+        "x": 720,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "c_wd",
+        "type": "comment",
+        "z": "tab_gw",
+        "name": "Watchdog: no data from device -> device_offline alarm",
+        "info": "",
+        "x": 570,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "wdTick",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "every 10 s",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "10",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "1",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 450,
+        "y": 260,
+        "wires": [
+            [
+                "wd"
+            ]
+        ]
+    },
+    {
+        "id": "wd",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Check last seen",
+        "func": "\nconst timeoutMs = Number(env.get('DEVICE_TIMEOUT_S') || 45) * 1000;\nlet last = flow.get('lastSeen');\nif (!last) { flow.set('lastSeen', Date.now()); return null; }\nconst offline = (Date.now() - last) > timeoutMs;\nconst was = flow.get('offline') || false;\nnode.status({ fill: offline ? 'red' : 'green', shape: 'ring', text: offline ? 'device offline' : 'device online' });\nif (offline === was) return null;\nflow.set('offline', offline);\nmsg.topic = 'access/serverroom/door1/' + (offline ? 'alarm' : 'event');\nmsg.payload = { dev: 'door1', ev: offline ? 'alarm' : 'device_online',\n                reason: offline ? 'device_offline' : 'link_restored',\n                ts: new Date().toISOString(), src: 'gateway' };\nmsg.qos = 1; msg.retain = false;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 630,
+        "y": 260,
+        "wires": [
+            [
+                "mqttOutUp"
+            ]
+        ]
+    },
+    {
+        "id": "c2",
+        "type": "comment",
+        "z": "tab_gw",
+        "name": "2. Application: MQTT subscribe -> SQLite log, dashboard, alerts",
+        "info": "",
+        "x": 280,
+        "y": 640,
+        "wires": []
+    },
+    {
+        "id": "mqttInAll",
+        "type": "mqtt in",
+        "z": "tab_gw",
+        "name": "access/serverroom/+/+",
+        "topic": "access/serverroom/+/+",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "mqttcfg",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 700,
+        "wires": [
+            [
+                "route"
+            ]
+        ]
+    },
+    {
+        "id": "route",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Route by topic",
+        "func": "\nconst kind = msg.topic.split('/').pop();\nif (kind === 'status') return [null, null, msg];\nif (kind === 'alarm')  return [msg, msg, null];\nif (kind === 'event' || kind === 'cmdlog') return [msg, null, null];\nreturn null;",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 700,
+        "wires": [
+            [
+                "toSql"
+            ],
+            [
+                "alarmText"
+            ],
+            [
+                "statusUi"
+            ]
+        ],
+        "outputLabels": [
+            "log (events + alarms)",
+            "alarm",
+            "status"
+        ]
+    },
+    {
+        "id": "dbInitInject",
+        "type": "inject",
+        "z": "tab_gw",
+        "name": "create table on start",
+        "props": [
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, dev TEXT, ev TEXT NOT NULL, uid TEXT, user TEXT, reason TEXT, fails INTEGER, uptime_ms INTEGER, src TEXT, raw TEXT)",
+        "payload": "",
+        "payloadType": "str",
+        "x": 190,
+        "y": 800,
+        "wires": [
+            [
+                "dbInit"
+            ]
+        ]
+    },
+    {
+        "id": "dbInit",
+        "type": "sqlite",
+        "z": "tab_gw",
+        "mydb": "dbcfg",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "init DB",
+        "x": 400,
+        "y": 800,
+        "wires": [
+            [
+                "refresh"
+            ]
+        ]
+    },
+    {
+        "id": "toSql",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Event -> SQL params",
+        "func": "\nconst e = msg.payload || {};\nmsg.params = {\n    $ts: e.ts || new Date().toISOString(),\n    $dev: e.dev || null,\n    $ev: e.ev,\n    $uid: e.uid || null,\n    $user: e.user || null,\n    $reason: e.reason || null,\n    $fails: (e.fails !== undefined) ? e.fails : null,\n    $uptime: (e.t !== undefined) ? e.t : null,\n    $src: e.src || null,\n    $raw: JSON.stringify(e)\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 700,
+        "wires": [
+            [
+                "dbInsert"
+            ]
+        ]
+    },
+    {
+        "id": "dbInsert",
+        "type": "sqlite",
+        "z": "tab_gw",
+        "mydb": "dbcfg",
+        "sqlquery": "prepared",
+        "sql": "INSERT INTO events (ts, dev, ev, uid, user, reason, fails, uptime_ms, src, raw) VALUES ($ts, $dev, $ev, $uid, $user, $reason, $fails, $uptime, $src, $raw)",
+        "name": "insert event",
+        "x": 850,
+        "y": 700,
+        "wires": [
+            [
+                "refresh"
+            ]
+        ]
+    },
+    {
+        "id": "refresh",
+        "type": "link out",
+        "z": "tab_gw",
+        "name": "refresh views",
+        "mode": "link",
+        "links": [
+            "refreshIn"
+        ],
+        "x": 985,
+        "y": 700,
+        "wires": []
+    },
+    {
+        "id": "refreshIn",
+        "type": "link in",
+        "z": "tab_gw",
+        "name": "refresh views",
+        "links": [
+            "refresh"
+        ],
+        "x": 165,
+        "y": 880,
+        "wires": [
+            [
+                "qLog",
+                "qToday"
+            ]
+        ]
+    },
+    {
+        "id": "qLog",
+        "type": "sqlite",
+        "z": "tab_gw",
+        "mydb": "dbcfg",
+        "sqlquery": "fixed",
+        "sql": "SELECT ts, ev, user, uid, reason, src FROM events ORDER BY id DESC LIMIT 50",
+        "name": "last 50",
+        "x": 330,
+        "y": 880,
+        "wires": [
+            [
+                "fmtLog"
+            ]
+        ]
+    },
+    {
+        "id": "fmtLog",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Format table",
+        "func": "\nmsg.payload = (msg.payload || []).map(r => ({\n    Time: new Date(r.ts).toLocaleString('en-GB'),\n    Event: r.ev,\n    User: r.user || '',\n    UID: r.uid || '',\n    Details: r.reason || '',\n    Source: r.src || ''\n}));\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 880,
+        "wires": [
+            [
+                "uiTable"
+            ]
+        ]
+    },
+    {
+        "id": "uiTable",
+        "type": "ui-table",
+        "z": "tab_gw",
+        "group": "g_log",
+        "name": "",
+        "label": "",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "maxrows": 0,
+        "passthru": false,
+        "autocols": true,
+        "showSearch": true,
+        "deselect": true,
+        "selectionType": "none",
+        "columns": [],
+        "mobileBreakpoint": "sm",
+        "mobileBreakpointType": "defaults",
+        "action": "replace",
+        "className": "",
+        "x": 700,
+        "y": 880,
+        "wires": []
+    },
+    {
+        "id": "qToday",
+        "type": "sqlite",
+        "z": "tab_gw",
+        "mydb": "dbcfg",
+        "sqlquery": "fixed",
+        "sql": "SELECT SUM(ev='access_granted') AS granted, SUM(ev='access_denied') AS denied, SUM(ev='alarm') AS alarms, COUNT(*) AS total FROM events WHERE date(ts,'localtime') = date('now','localtime')",
+        "name": "today stats",
+        "x": 340,
+        "y": 940,
+        "wires": [
+            [
+                "fmtToday"
+            ]
+        ]
+    },
+    {
+        "id": "fmtToday",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Stats -> widgets",
+        "func": "\nconst r = (msg.payload && msg.payload[0]) || {};\nreturn [\n    { payload: r.granted || 0 },\n    { payload: r.denied || 0 },\n    { payload: r.alarms || 0 }\n];",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 530,
+        "y": 940,
+        "wires": [
+            [
+                "tGranted"
+            ],
+            [
+                "tDenied"
+            ],
+            [
+                "tAlarms"
+            ]
+        ]
+    },
+    {
+        "id": "tGranted",
+        "type": "ui-text",
+        "z": "tab_gw",
+        "group": "g_today",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "name": "",
+        "label": "Access granted",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "Helvetica",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 740,
+        "y": 920,
+        "wires": []
+    },
+    {
+        "id": "tDenied",
+        "type": "ui-text",
+        "z": "tab_gw",
+        "group": "g_today",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "name": "",
+        "label": "Access denied",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "Helvetica",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 740,
+        "y": 960,
+        "wires": []
+    },
+    {
+        "id": "tAlarms",
+        "type": "ui-text",
+        "z": "tab_gw",
+        "group": "g_today",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "name": "",
+        "label": "Alarms",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "Helvetica",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 730,
+        "y": 1000,
+        "wires": []
+    },
+    {
+        "id": "statusUi",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Status -> widgets",
+        "func": "\nconst s = msg.payload || {};\nreturn [\n    { payload: s.door === 'open' ? 'OPEN' : 'closed' },\n    { payload: s.lock === 'unlocked' ? 'UNLOCKED' : 'locked' },\n    { payload: s.state || '?' },\n    { payload: new Date(s.ts || Date.now()).toLocaleTimeString('en-GB') }\n];",
+        "outputs": 4,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 780,
+        "wires": [
+            [
+                "tDoor"
+            ],
+            [
+                "tLock"
+            ],
+            [
+                "tState"
+            ],
+            [
+                "tSeen"
+            ]
+        ]
+    },
+    {
+        "id": "tDoor",
+        "type": "ui-text",
+        "z": "tab_gw",
+        "group": "g_status",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "name": "",
+        "label": "Door",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "Helvetica",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 850,
+        "y": 760,
+        "wires": []
+    },
+    {
+        "id": "tLock",
+        "type": "ui-text",
+        "z": "tab_gw",
+        "group": "g_status",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "name": "",
+        "label": "Lock",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "Helvetica",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 850,
+        "y": 800,
+        "wires": []
+    },
+    {
+        "id": "tState",
+        "type": "ui-text",
+        "z": "tab_gw",
+        "group": "g_status",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "name": "",
+        "label": "Controller state",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "Helvetica",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 870,
+        "y": 840,
+        "wires": []
+    },
+    {
+        "id": "tSeen",
+        "type": "ui-text",
+        "z": "tab_gw",
+        "group": "g_status",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "name": "",
+        "label": "Last status",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "Helvetica",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 860,
+        "y": 880,
+        "wires": []
+    },
+    {
+        "id": "alarmText",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Alarm text",
+        "func": "\nconst e = msg.payload || {};\nconst reasons = {\n    forced_entry: 'Door opened without authorization (forced entry)',\n    too_many_failures: 'Too many failed attempts - reader locked',\n    door_held_open: 'Door held open too long',\n    motion_without_access: 'Motion in the room without valid access',\n    device_offline: 'Door controller is offline (no data)'\n};\nconst text = 'ALARM [' + (e.dev || '?') + ']: ' + (reasons[e.reason] || e.reason || 'unknown') +\n             (e.uid ? ' (card ' + e.uid + ')' : '') + ' at ' + new Date(e.ts || Date.now()).toLocaleString('en-GB');\nreturn [{ payload: text }, { payload: text }];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 640,
+        "wires": [
+            [
+                "uiNotify"
+            ],
+            [
+                "tgBuild"
+            ]
+        ]
+    },
+    {
+        "id": "uiNotify",
+        "type": "ui-notification",
+        "z": "tab_gw",
+        "ui": "ui_base",
+        "position": "top right",
+        "colorDefault": false,
+        "color": "#d32f2f",
+        "displayTime": "10",
+        "showCountdown": true,
+        "outputs": 1,
+        "allowDismiss": true,
+        "dismissText": "Close",
+        "allowConfirm": false,
+        "confirmText": "Confirm",
+        "showInput": false,
+        "inputType": "text",
+        "inputLabel": "",
+        "raw": false,
+        "className": "",
+        "name": "alarm popup",
+        "x": 870,
+        "y": 620,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "tgBuild",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Telegram request",
+        "func": "\nconst token = env.get('TELEGRAM_TOKEN');\nconst chat = env.get('TELEGRAM_CHAT_ID');\nif (!token || !chat) { node.status({ fill: 'grey', shape: 'ring', text: 'Telegram not configured' }); return null; }\nmsg.method = 'POST';\nmsg.url = 'https://api.telegram.org/bot' + token + '/sendMessage';\nmsg.headers = { 'content-type': 'application/json' };\nmsg.payload = { chat_id: chat, text: msg.payload };\nnode.status({ fill: 'blue', shape: 'dot', text: 'sent ' + new Date().toLocaleTimeString() });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 860,
+        "y": 660,
+        "wires": [
+            [
+                "tgSend"
+            ]
+        ]
+    },
+    {
+        "id": "tgSend",
+        "type": "http request",
+        "z": "tab_gw",
+        "name": "Telegram Bot API (HTTPS)",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 1080,
+        "y": 660,
+        "wires": [
+            [
+                "tgResult"
+            ]
+        ]
+    },
+    {
+        "id": "tgResult",
+        "type": "debug",
+        "z": "tab_gw",
+        "name": "Telegram result",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.ok",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1290,
+        "y": 660,
+        "wires": []
+    },
+    {
+        "id": "c3",
+        "type": "comment",
+        "z": "tab_gw",
+        "name": "3. Downlink: dashboard buttons -> MQTT cmd topic -> Arduino",
+        "info": "",
+        "x": 270,
+        "y": 1080,
+        "wires": []
+    },
+    {
+        "id": "bOpen",
+        "type": "ui-button",
+        "z": "tab_gw",
+        "group": "g_ctrl",
+        "name": "",
+        "label": "Open door",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "#2e7d32",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "OPEN",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "#2e7d32",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 150,
+        "y": 1120,
+        "wires": [
+            [
+                "cmdBuild"
+            ]
+        ]
+    },
+    {
+        "id": "bLock",
+        "type": "ui-button",
+        "z": "tab_gw",
+        "group": "g_ctrl",
+        "name": "",
+        "label": "Lock now",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "#c62828",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "LOCK",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "#c62828",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 150,
+        "y": 1160,
+        "wires": [
+            [
+                "cmdBuild"
+            ]
+        ]
+    },
+    {
+        "id": "bStatus",
+        "type": "ui-button",
+        "z": "tab_gw",
+        "group": "g_ctrl",
+        "name": "",
+        "label": "Request status",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "STATUS",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 160,
+        "y": 1200,
+        "wires": [
+            [
+                "cmdBuild"
+            ]
+        ]
+    },
+    {
+        "id": "uidInput",
+        "type": "ui-text-input",
+        "z": "tab_gw",
+        "group": "g_ctrl",
+        "name": "",
+        "label": "Card UID (e.g. 01:02:03:04)",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "topic": "uid",
+        "topicType": "str",
+        "mode": "text",
+        "tooltip": "",
+        "delay": 300,
+        "passthru": true,
+        "sendOnDelay": false,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": true,
+        "sendOnClear": false,
+        "icon": "card-account-details",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "x": 180,
+        "y": 1240,
+        "wires": [
+            [
+                "cmdBuild"
+            ]
+        ]
+    },
+    {
+        "id": "bBlock",
+        "type": "ui-button",
+        "z": "tab_gw",
+        "group": "g_ctrl",
+        "name": "",
+        "label": "Block card",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "#ef6c00",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "BLOCK",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "#ef6c00",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 150,
+        "y": 1280,
+        "wires": [
+            [
+                "cmdBuild"
+            ]
+        ]
+    },
+    {
+        "id": "bUnblock",
+        "type": "ui-button",
+        "z": "tab_gw",
+        "group": "g_ctrl",
+        "name": "",
+        "label": "Unblock card",
+        "order": 6,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "UNBLOCK",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 160,
+        "y": 1320,
+        "wires": [
+            [
+                "cmdBuild"
+            ]
+        ]
+    },
+    {
+        "id": "cmdBuild",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Build command",
+        "func": "\nif (msg.topic === 'uid') {                     // remember UID typed in the dashboard\n    flow.set('uid', String(msg.payload || '').trim().toUpperCase());\n    return null;\n}\nconst cmd = String(msg.payload || '').toUpperCase();\nlet text = cmd;\nif (cmd === 'BLOCK' || cmd === 'UNBLOCK') {\n    const uid = flow.get('uid') || '';\n    if (!/^([0-9A-F]{2}:){3,6}[0-9A-F]{2}$/.test(uid)) {\n        node.warn('Enter a valid card UID first, e.g. 01:02:03:04');\n        return [null, { payload: 'Enter a valid card UID first (e.g. 01:02:03:04)' }];\n    }\n    text = cmd + ' ' + uid;\n}\nconst out = { topic: 'access/serverroom/door1/cmd', qos: 1, retain: false,\n              payload: { cmd: text, src: 'dashboard', ts: new Date().toISOString() } };\nconst log = { topic: 'access/serverroom/door1/cmdlog', qos: 1, retain: false,\n              payload: { dev: 'door1', ev: 'command_sent', reason: text, src: 'dashboard', ts: new Date().toISOString() } };\nreturn [[out, log], null];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 1200,
+        "wires": [
+            [
+                "mqttOutCmd"
+            ],
+            [
+                "uiNotify"
+            ]
+        ]
+    },
+    {
+        "id": "mqttOutCmd",
+        "type": "mqtt out",
+        "z": "tab_gw",
+        "name": "publish cmd",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "mqttcfg",
+        "x": 620,
+        "y": 1200,
+        "wires": []
+    },
+    {
+        "id": "mqttInCmd",
+        "type": "mqtt in",
+        "z": "tab_gw",
+        "name": "access/serverroom/door1/cmd",
+        "topic": "access/serverroom/door1/cmd",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "mqttcfg",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 190,
+        "y": 1400,
+        "wires": [
+            [
+                "cmdCheck"
+            ]
+        ]
+    },
+    {
+        "id": "cmdCheck",
+        "type": "function",
+        "z": "tab_gw",
+        "name": "Whitelist command",
+        "func": "\n// MQTT payload: {\"cmd\":\"OPEN\"} -> plain text line for the Arduino\nconst p = msg.payload;\nconst c = String((p && typeof p === 'object') ? p.cmd : p || '').trim().toUpperCase();\nconst ok = /^(OPEN|LOCK|STATUS)$/.test(c) || /^(BLOCK|UNBLOCK) ([0-9A-F]{2}:){3,6}[0-9A-F]{2}$/.test(c);\nif (!ok) { node.warn('Rejected command: ' + c); return null; }\nmsg.payload = c;                                // serial node appends \"\\n\"\nnode.status({ fill: 'blue', shape: 'dot', text: c });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 1400,
+        "wires": [
+            [
+                "serialOut"
+            ]
+        ]
+    },
+    {
+        "id": "serialOut",
+        "type": "serial out",
+        "z": "tab_gw",
+        "name": "to Arduino",
+        "serial": "serialcfg",
+        "x": 640,
+        "y": 1400,
+        "wires": []
+    }
+]
