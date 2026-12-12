@@ -3,14 +3,19 @@
 //  Edge node: Arduino Uno
 //  Uplink: one JSON line per event over Serial -> gateway (Node-RED)
 //          -> MQTT broker -> log DB / dashboard / Telegram
-//  Downlink: text commands over Serial: OPEN, LOCK, STATUS,
-//            BLOCK xx:xx:xx:xx, UNBLOCK xx:xx:xx:xx
+//  Downlink: text commands over Serial (see runCommand):
+//    OPEN | LOCK | STATUS | LIST
+//    BLOCK <uid> | UNBLOCK <uid> | DEL <uid>
+//    ADD <uid> <name> <pin>      register a card with a known UID
+//    ENROLL <name> <pin>         register the next card tapped on the reader
+//  The card list lives in EEPROM, so it survives a reboot.
 // ===================================================================
 #include <SPI.h>
 #include <MFRC522.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <Servo.h>
+#include <EEPROM.h>
 
 // ---------------- Pins ----------------
 // RC522 on hardware SPI: D11 MOSI, D12 MISO, D13 SCK, D10 SS.
@@ -39,6 +44,7 @@ const unsigned long DOOR_HELD_MS     = 20000; // door open longer -> alarm
 const unsigned long LOCKOUT_MS       = 30000; // block after too many failures
 const unsigned long SESSION_MS       = 60000; // motion expected after valid entry
 const unsigned long STATUS_PERIOD_MS = 15000; // heartbeat to gateway
+const unsigned long ENROLL_MS        = 30000; // time to tap the new card after ENROLL
 const unsigned long DEBOUNCE_MS      = 50;
 const byte MAX_FAILS = 3;
 const byte PIN_LEN = 4;                         // every PIN has exactly 4 digits
@@ -46,22 +52,33 @@ const byte PIN_LEN = 4;                         // every PIN has exactly 4 digit
 const int SERVO_LOCKED   = 0;
 const int SERVO_UNLOCKED = 90;
 
-// ---------------- Authorized users (edge cache) ----------------
-struct User {
-  const char* uid;
-  const char* name;
-  const char* pin;
-  bool enabled;
+// ---------------- Card list in EEPROM ----------------
+// EEPROM layout: [0..1] magic, [4..] MAX_USERS records of REC_SIZE bytes.
+const byte  MAX_USERS = 20;
+const byte  NAME_LEN  = 10;
+const byte  UID_LEN   = 20;                     // "XX:XX:XX:XX:XX:XX:XX" (up to 7 bytes)
+const int   EE_MAGIC_ADDR = 0;
+const word  EE_MAGIC  = 0xAC02;                 // change to wipe the list on next boot
+const int   EE_BASE   = 4;
+const int   REC_SIZE  = 40;
+const byte  REC_EMPTY = 0, REC_ACTIVE = 1, REC_BLOCKED = 2;
+
+struct UserRec {
+  byte status;                 // REC_EMPTY / REC_ACTIVE / REC_BLOCKED
+  char uid[UID_LEN + 1];
+  char name[NAME_LEN + 1];
+  char pin[PIN_LEN + 1];
 };
-User users[] = {
-  {"01:02:03:04", "Admin",    "1234", true},   // Wokwi Blue card
-  {"11:22:33:44", "Engineer", "5678", true},   // Wokwi Green card
-  {"AA:BB:CC:DD", "ExStaff",  "0000", false},  // Wokwi Red card (revoked)
-  {"C0:FF:EE:99", "Tech",     "2468", true},   // Wokwi Key Fob (lab kit has a fob)
-  // On the real build: replace these UIDs with the UIDs of the lab card and fob
-  // (they are printed in the "access_denied / unknown_card" event).
+
+// Written to EEPROM only on the very first boot (or after EE_MAGIC changes).
+// They match the cards of the Wokwi simulator; on the real build add the lab
+// card / fob with ENROLL from the dashboard.
+const char SEED[][3][UID_LEN + 1] PROGMEM = {
+  {"01:02:03:04", "Admin",    "1234"},   // Wokwi Blue card
+  {"11:22:33:44", "Engineer", "5678"},   // Wokwi Green card
+  {"AA:BB:CC:DD", "ExStaff",  "0000"},   // Wokwi Red card (revoked below)
+  {"C0:FF:EE:99", "Tech",     "2468"},   // Wokwi Key Fob
 };
-const byte N_USERS = sizeof(users) / sizeof(users[0]);
 
 // ---------------- Objects ----------------
 MFRC522 rfid(PIN_RFID_SS, MFRC522::UNUSED_PIN);
@@ -69,20 +86,23 @@ LiquidCrystal_I2C lcd(0x27, 16, 2);
 Servo latch;
 
 // ---------------- State ----------------
-enum State { ST_IDLE, ST_WAIT_PIN, ST_UNLOCKED, ST_LOCKOUT };
+enum State { ST_IDLE, ST_WAIT_PIN, ST_UNLOCKED, ST_LOCKOUT, ST_ENROLL };
 State state = ST_IDLE;
 unsigned long stateSince = 0;
 
-int  currentUser = -1;
+UserRec cur;              // user of the current attempt (copy of the EEPROM record)
 char pinBuf[PIN_LEN + 1];
 byte pinLen = 0;          // digits already accepted with OK
 byte curDigit = 0;        // digit being chosen with "+"
+byte fails = 0;
+
+char enrollName[NAME_LEN + 1];
+char enrollPin[PIN_LEN + 1];
 
 // buttons: "+", "OK", "CLR"
 const byte btnPins[3] = {PIN_BTN_PLUS, PIN_BTN_OK, PIN_BTN_CLR};
 bool btnDown[3] = {false, false, false};
 unsigned long btnLastT[3] = {0, 0, 0};
-byte fails = 0;
 
 bool doorOpen = false;
 bool doorRaw = false;
@@ -96,7 +116,7 @@ bool everGranted = false;
 unsigned long lastStatusAt = 0;
 int lastLockoutSecShown = -1;
 
-char cmdBuf[32];
+char cmdBuf[48];
 byte cmdLen = 0;
 
 // ===================================================================
@@ -108,6 +128,7 @@ const char* stateName() {
     case ST_WAIT_PIN: return "wait_pin";
     case ST_UNLOCKED: return "unlocked";
     case ST_LOCKOUT:  return "lockout";
+    case ST_ENROLL:   return "enroll";
   }
   return "?";
 }
@@ -183,11 +204,97 @@ void uidToStr(char* out) {
   }
 }
 
-int findUser(const char* uid) {
-  for (byte i = 0; i < N_USERS; i++) {
-    if (strcasecmp(users[i].uid, uid) == 0) return i;
+// ---------------- Card list (EEPROM) ----------------
+void loadUser(byte i, UserRec& r) { EEPROM.get(EE_BASE + i * REC_SIZE, r); }
+void saveUser(byte i, const UserRec& r) { EEPROM.put(EE_BASE + i * REC_SIZE, r); }  // put() writes only changed bytes
+
+int findUser(const char* uid, UserRec& r) {
+  for (byte i = 0; i < MAX_USERS; i++) {
+    loadUser(i, r);
+    if (r.status != REC_EMPTY && strcasecmp(r.uid, uid) == 0) return i;
   }
   return -1;
+}
+
+int freeSlot() {
+  UserRec r;
+  for (byte i = 0; i < MAX_USERS; i++) {
+    loadUser(i, r);
+    if (r.status == REC_EMPTY) return i;
+  }
+  return -1;
+}
+
+void initUsers() {
+  word magic;
+  EEPROM.get(EE_MAGIC_ADDR, magic);
+  if (magic == EE_MAGIC) return;               // list already stored
+  UserRec r;
+  memset(&r, 0, sizeof(r));
+  for (byte i = 0; i < MAX_USERS; i++) saveUser(i, r);   // wipe
+  for (byte i = 0; i < sizeof(SEED) / sizeof(SEED[0]); i++) {
+    strcpy_P(r.uid,  SEED[i][0]);
+    strcpy_P(r.name, SEED[i][1]);
+    strcpy_P(r.pin,  SEED[i][2]);
+    r.status = (strcmp(r.name, "ExStaff") == 0) ? REC_BLOCKED : REC_ACTIVE;
+    saveUser(i, r);
+  }
+  EEPROM.put(EE_MAGIC_ADDR, EE_MAGIC);
+}
+
+// Sends the card list: card_list_begin, one card_info per card, card_list_end.
+// PINs are never sent.
+void listCards() {
+  sendEvent("card_list_begin", NULL, NULL, NULL);
+  UserRec r;
+  byte n = 0;
+  for (byte i = 0; i < MAX_USERS; i++) {
+    loadUser(i, r);
+    if (r.status == REC_EMPTY) continue;
+    sendEvent("card_info", r.uid, r.name, r.status == REC_ACTIVE ? "active" : "blocked");
+    n++;
+  }
+  char cnt[12];
+  sprintf(cnt, "%d/%d", n, MAX_USERS);
+  sendEvent("card_list_end", NULL, NULL, cnt);
+}
+
+// ---------------- Input validation for commands ----------------
+bool validUid(const char* s) {                  // "XX:XX:XX:XX" .. 7 bytes, hex
+  byte len = strlen(s);
+  if (len < 11 || len > UID_LEN || (len + 1) % 3 != 0) return false;
+  for (byte i = 0; i < len; i++) {
+    if (i % 3 == 2) { if (s[i] != ':') return false; }
+    else if (!isxdigit(s[i])) return false;
+  }
+  return true;
+}
+bool validName(const char* s) {                 // 1..10 chars: letters, digits, _ -
+  byte len = strlen(s);
+  if (len < 1 || len > NAME_LEN) return false;
+  for (byte i = 0; i < len; i++) if (!isalnum(s[i]) && s[i] != '_' && s[i] != '-') return false;
+  return true;
+}
+bool validPin(const char* s) {                  // exactly 4 digits
+  if (strlen(s) != PIN_LEN) return false;
+  for (byte i = 0; i < PIN_LEN; i++) if (!isdigit(s[i])) return false;
+  return true;
+}
+
+// Adds a card; returns NULL on success or the rejection reason
+const char* addCard(const char* uid, const char* name, const char* pin) {
+  UserRec r;
+  if (findUser(uid, r) >= 0) return "card_exists";
+  int slot = freeSlot();
+  if (slot < 0) return "memory_full";
+  memset(&r, 0, sizeof(r));
+  r.status = REC_ACTIVE;
+  strncpy(r.uid, uid, UID_LEN);
+  for (char* p = r.uid; *p; p++) *p = toupper(*p);
+  strncpy(r.name, name, NAME_LEN);
+  strncpy(r.pin, pin, PIN_LEN);
+  saveUser(slot, r);
+  return NULL;
 }
 
 // ===================================================================
@@ -196,25 +303,24 @@ int findUser(const char* uid) {
 void enterIdle() {
   state = ST_IDLE;
   stateSince = millis();
-  currentUser = -1;
+  memset(&cur, 0, sizeof(cur));
   pinLen = 0;
   pinBuf[0] = '\0';
   setLatch(false);
   lcdShow("SERVER ROOM", "Scan your card");
 }
 
-void enterWaitPin(int idx) {
+void enterWaitPin() {
   state = ST_WAIT_PIN;
   stateSince = millis();
-  currentUser = idx;
   pinLen = 0;
   curDigit = 0;
   pinBuf[0] = '\0';
   beepKey();
   lcd.clear();
-  lcd.setCursor(0, 0); lcd.print("Hi "); lcd.print(users[idx].name);
+  lcd.setCursor(0, 0); lcd.print("Hi "); lcd.print(cur.name);
   showPinLine();
-  sendEvent("card_ok", users[idx].uid, users[idx].name, NULL);
+  sendEvent("card_ok", cur.uid, cur.name, NULL);
 }
 
 void enterLockout() {
@@ -226,7 +332,19 @@ void enterLockout() {
   sendEvent("alarm", NULL, NULL, "too_many_failures");
 }
 
-void grant(int idx, const char* method) {
+void enterEnroll(const char* name, const char* pin) {
+  strncpy(enrollName, name, NAME_LEN); enrollName[NAME_LEN] = '\0';
+  strncpy(enrollPin, pin, PIN_LEN);    enrollPin[PIN_LEN] = '\0';
+  state = ST_ENROLL;
+  stateSince = millis();
+  beepKey();
+  char l1[17];
+  snprintf(l1, sizeof(l1), "NEW: %s", enrollName);
+  lcdShow(l1, "Tap the new card");
+  sendEvent("enroll_started", NULL, enrollName, NULL);
+}
+
+void grant(bool remote, const char* method) {
   fails = 0;
   state = ST_UNLOCKED;
   stateSince = millis();
@@ -234,9 +352,9 @@ void grant(int idx, const char* method) {
   everGranted = true;
   setLatch(true);
   beepOk();
-  if (idx >= 0) {
-    lcdShow("ACCESS GRANTED", users[idx].name);
-    sendEvent("access_granted", users[idx].uid, users[idx].name, method);
+  if (!remote) {
+    lcdShow("ACCESS GRANTED", cur.name);
+    sendEvent("access_granted", cur.uid, cur.name, method);
   } else {
     lcdShow("ACCESS GRANTED", "Remote open");
     sendEvent("access_granted", NULL, "remote", method);
@@ -260,11 +378,27 @@ void handleCard() {
   if (!rfid.PICC_IsNewCardPresent()) return;
   if (!rfid.PICC_ReadCardSerial()) return;
 
-  char uid[24];
+  char uid[UID_LEN + 4];
   uidToStr(uid);
   rfid.PICC_HaltA();
   rfid.PCD_StopCrypto1();
 
+  if (state == ST_ENROLL) {                    // registering a new card
+    const char* err = addCard(uid, enrollName, enrollPin);
+    if (err) {
+      beepError();
+      lcdShow("NOT ADDED", err);
+      sendEvent("cmd_rejected", uid, enrollName, err);
+    } else {
+      beepOk();
+      lcdShow("CARD ADDED", enrollName);
+      sendEvent("card_added", uid, enrollName, "enroll");
+      listCards();
+    }
+    delay(1500);
+    enterIdle();
+    return;
+  }
   if (state == ST_LOCKOUT) {
     sendEvent("attempt_during_lockout", uid, NULL, NULL);
     beepError();
@@ -272,13 +406,12 @@ void handleCard() {
   }
   if (state != ST_IDLE) return;  // ignore cards while waiting for PIN / unlocked
 
-  int idx = findUser(uid);
-  if (idx < 0) {
+  if (findUser(uid, cur) < 0) {
     deny("unknown_card", uid, NULL, true);
-  } else if (!users[idx].enabled) {
-    deny("card_blocked", uid, users[idx].name, true);
+  } else if (cur.status != REC_ACTIVE) {
+    deny("card_blocked", uid, cur.name, true);
   } else {
-    enterWaitPin(idx);
+    enterWaitPin();
   }
 }
 
@@ -298,13 +431,20 @@ void handleButtons() {
   bool plus = buttonPressed(0);
   bool ok   = buttonPressed(1);
   bool clr  = buttonPressed(2);
-  if (state != ST_WAIT_PIN || !(plus || ok || clr)) return;
+  if (!(plus || ok || clr)) return;
+
+  if (state == ST_ENROLL && clr) {             // CLR cancels card registration
+    sendEvent("enroll_cancelled", NULL, enrollName, "button");
+    enterIdle();
+    return;
+  }
+  if (state != ST_WAIT_PIN) return;
   stateSince = millis();                   // any press restarts the PIN timeout
   beepKey();
 
   if (clr) {
     if (pinLen == 0 && curDigit == 0) {    // nothing entered: cancel the attempt
-      sendEvent("cancelled", users[currentUser].uid, users[currentUser].name, NULL);
+      sendEvent("cancelled", cur.uid, cur.name, NULL);
       enterIdle();
       return;
     }
@@ -318,10 +458,10 @@ void handleButtons() {
     pinBuf[pinLen] = '\0';
     curDigit = 0;
     if (pinLen == PIN_LEN) {               // 4th digit accepted: check the PIN
-      if (strcmp(pinBuf, users[currentUser].pin) == 0) {
-        grant(currentUser, "rfid+pin");
+      if (strcmp(pinBuf, cur.pin) == 0) {
+        grant(false, "rfid+pin");
       } else {
-        deny("wrong_pin", users[currentUser].uid, users[currentUser].name, true);
+        deny("wrong_pin", cur.uid, cur.name, true);
       }
       return;
     }
@@ -381,22 +521,49 @@ void handlePir() {
 }
 
 // Downlink commands from the gateway (or Serial Monitor)
-void runCommand(char* cmd) {
-  if (strcasecmp(cmd, "OPEN") == 0) {
+void runCommand(char* line) {
+  char* verb = strtok(line, " ");
+  char* a1 = strtok(NULL, " ");
+  char* a2 = strtok(NULL, " ");
+  char* a3 = strtok(NULL, " ");
+  if (!verb) return;
+  UserRec r;
+
+  if (strcasecmp(verb, "OPEN") == 0) {
     if (state == ST_LOCKOUT) { sendEvent("cmd_rejected", NULL, NULL, "lockout"); return; }
-    grant(-1, "remote_cmd");
-  } else if (strcasecmp(cmd, "LOCK") == 0) {
+    grant(true, "remote_cmd");
+  } else if (strcasecmp(verb, "LOCK") == 0) {
     sendEvent("locked", NULL, NULL, "remote_cmd");
     enterIdle();
-  } else if (strcasecmp(cmd, "STATUS") == 0) {
+  } else if (strcasecmp(verb, "STATUS") == 0) {
     sendStatus();
-  } else if (strncasecmp(cmd, "BLOCK ", 6) == 0 || strncasecmp(cmd, "UNBLOCK ", 8) == 0) {
-    bool block = (cmd[0] == 'B' || cmd[0] == 'b');
-    const char* uid = cmd + (block ? 6 : 8);
-    int idx = findUser(uid);
-    if (idx < 0) { sendEvent("cmd_rejected", uid, NULL, "unknown_uid"); return; }
-    users[idx].enabled = !block;
-    sendEvent(block ? "card_blocked" : "card_unblocked", users[idx].uid, users[idx].name, "remote_cmd");
+  } else if (strcasecmp(verb, "LIST") == 0) {
+    listCards();
+  } else if (strcasecmp(verb, "BLOCK") == 0 || strcasecmp(verb, "UNBLOCK") == 0 || strcasecmp(verb, "DEL") == 0) {
+    if (!a1 || !validUid(a1)) { sendEvent("cmd_rejected", NULL, NULL, "bad_uid"); return; }
+    int idx = findUser(a1, r);
+    if (idx < 0) { sendEvent("cmd_rejected", a1, NULL, "unknown_uid"); return; }
+    const char* ev;
+    if (strcasecmp(verb, "DEL") == 0)        { r.status = REC_EMPTY;   ev = "card_removed"; }
+    else if (strcasecmp(verb, "BLOCK") == 0) { r.status = REC_BLOCKED; ev = "card_blocked"; }
+    else                                     { r.status = REC_ACTIVE;  ev = "card_unblocked"; }
+    saveUser(idx, r);
+    sendEvent(ev, r.uid, r.name, "remote_cmd");
+    listCards();
+  } else if (strcasecmp(verb, "ADD") == 0) {
+    if (!a1 || !validUid(a1))  { sendEvent("cmd_rejected", NULL, NULL, "bad_uid");  return; }
+    if (!a2 || !validName(a2)) { sendEvent("cmd_rejected", a1, NULL, "bad_name");   return; }
+    if (!a3 || !validPin(a3))  { sendEvent("cmd_rejected", a1, a2, "bad_pin");      return; }
+    const char* err = addCard(a1, a2, a3);
+    if (err) { sendEvent("cmd_rejected", a1, a2, err); return; }
+    findUser(a1, r);
+    sendEvent("card_added", r.uid, r.name, "remote_cmd");
+    listCards();
+  } else if (strcasecmp(verb, "ENROLL") == 0) {
+    if (state != ST_IDLE)      { sendEvent("cmd_rejected", NULL, NULL, "busy");     return; }
+    if (!a1 || !validName(a1)) { sendEvent("cmd_rejected", NULL, NULL, "bad_name"); return; }
+    if (!a2 || !validPin(a2))  { sendEvent("cmd_rejected", NULL, a1, "bad_pin");    return; }
+    enterEnroll(a1, a2);
   } else {
     sendEvent("cmd_rejected", NULL, NULL, "unknown_command");
   }
@@ -424,7 +591,12 @@ void handleTimers() {
   unsigned long now = millis();
 
   if (state == ST_WAIT_PIN && now - stateSince > PIN_TIMEOUT_MS) {
-    deny("pin_timeout", users[currentUser].uid, users[currentUser].name, false);
+    deny("pin_timeout", cur.uid, cur.name, false);
+  }
+
+  if (state == ST_ENROLL && now - stateSince > ENROLL_MS) {
+    sendEvent("enroll_cancelled", NULL, enrollName, "timeout");
+    enterIdle();
   }
 
   if (state == ST_UNLOCKED && !doorOpen && now - stateSince > UNLOCK_MS) {
@@ -468,12 +640,15 @@ void setup() {
 
   latch.attach(PIN_SERVO);
 
+  initUsers();
+
   doorOpen = doorRaw = (digitalRead(PIN_DOOR) == HIGH);
   doorOpenedAt = millis();
 
   enterIdle();
   sendEvent("boot", NULL, NULL, NULL);
   sendStatus();
+  listCards();
 }
 
 void loop() {

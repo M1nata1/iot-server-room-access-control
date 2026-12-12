@@ -48,7 +48,9 @@ const group = (id, name, width, order) => add({ id, type: "ui-group", name, page
 group("g_status", "Door status", 4, 1);
 group("g_ctrl", "Remote control", 4, 2);
 group("g_today", "Today", 4, 3);
-group("g_log", "Access log (last 50)", 12, 4);
+group("g_cards", "Cards: add / block / delete", 4, 4);
+group("g_cardlist", "Registered cards (stored on the controller)", 8, 5);
+group("g_log", "Access log (last 50)", 12, 6);
 
 // ---------------- Helpers ----------------
 const fn = (id, name, code, x, y, wires, outputs = 1, extra = {}) => add(Object.assign({
@@ -87,6 +89,17 @@ comment("c_test", "Test events (no hardware needed)", 170, 200);
 tests.forEach(([name, payload], i) => add({ id: "test" + i, type: "inject", z: T, name: "TEST: " + name,
   props: [{ p: "payload" }, { p: "src", v: "test", vt: "str" }], repeat: "", crontab: "", once: false, onceDelay: 0.1,
   topic: "", payload, payloadType: "str", x: 180, y: 240 + i * 40, wires: [["parse"]] }));
+// the card list arrives as several lines, so this test goes through a small function
+add({ id: "test9", type: "inject", z: T, name: "TEST: card list", props: [{ p: "payload" }], repeat: "", crontab: "",
+  once: false, onceDelay: 0.1, topic: "", payload: "", payloadType: "date", x: 170, y: 240 + tests.length * 40,
+  wires: [["testCards"]] });
+fn("testCards", "fake card list", `
+const cards = [['01:02:03:04','Admin','active'], ['11:22:33:44','Engineer','active'],
+               ['AA:BB:CC:DD','ExStaff','blocked'], ['C0:FF:EE:99','Tech','active']];
+const line = (o) => ({ src: 'test', payload: JSON.stringify(Object.assign({ dev: 'door1', fails: 0, t: 0 }, o)) });
+return [[ line({ ev: 'card_list_begin' }),
+          ...cards.map(c => line({ ev: 'card_info', uid: c[0], user: c[1], reason: c[2] })),
+          line({ ev: 'card_list_end', reason: cards.length + '/20' }) ]];`, 360, 240 + tests.length * 40, [["parse"]]);
 
 fn("parse", "Parse + validate + timestamp", `
 // One line = one JSON object from the edge device
@@ -150,11 +163,50 @@ add({ id: "mqttInAll", type: "mqtt in", z: T, name: "access/serverroom/+/+", top
 
 fn("route", "Route by topic", `
 const kind = msg.topic.split('/').pop();
-if (kind === 'status') return [null, null, msg];
-if (kind === 'alarm')  return [msg, msg, null];
-if (kind === 'event' || kind === 'cmdlog') return [msg, null, null];
-return null;`, 400, 700, [["toSql"], ["alarmText"], ["statusUi"]], 3,
-  { outputLabels: ["log (events + alarms)", "alarm", "status"] });
+const ev = (msg.payload && msg.payload.ev) || '';
+if (kind === 'status') return [null, null, msg, null];
+if (kind === 'alarm')  return [msg, msg, null, null];
+// the card list is shown in its own table, not written to the access log
+if (/^card_(list_begin|info|list_end)$/.test(ev)) return [null, null, null, msg];
+if (kind === 'event' || kind === 'cmdlog') {
+    const cardEv = /^(card_added|card_removed|card_blocked|card_unblocked|enroll_started|enroll_cancelled|cmd_rejected)$/.test(ev);
+    return [msg, null, null, cardEv ? msg : null];
+}
+return null;`, 400, 700, [["toSql"], ["alarmText"], ["statusUi"], ["cardsUi"]], 4,
+  { outputLabels: ["log (events + alarms)", "alarm", "status", "card list / card events"] });
+
+// --- Card list table + short info messages for card operations ---
+fn("cardsUi", "Card list -> table", `
+const e = msg.payload || {};
+if (e.ev === 'card_list_begin') { context.set('rows', []); return null; }
+if (e.ev === 'card_info') {
+    const rows = context.get('rows') || [];
+    rows.push({ UID: e.uid, Name: e.user, State: e.reason });
+    context.set('rows', rows);
+    return null;
+}
+if (e.ev === 'card_list_end') {
+    const rows = context.get('rows') || [];
+    node.status({ fill: 'green', shape: 'dot', text: rows.length + ' cards (' + e.reason + ')' });
+    return [{ payload: rows }, null];
+}
+const texts = {
+    card_added:       'Card added: ' + e.user + ' (' + e.uid + ')',
+    card_removed:     'Card deleted: ' + e.user + ' (' + e.uid + ')',
+    card_blocked:     'Card blocked: ' + e.user + ' (' + e.uid + ')',
+    card_unblocked:   'Card unblocked: ' + e.user + ' (' + e.uid + ')',
+    enroll_started:   'Tap the new card for ' + e.user + ' on the reader (30 s)',
+    enroll_cancelled: 'Card registration cancelled (' + e.reason + ')',
+    cmd_rejected:     'Controller rejected the command: ' + e.reason + (e.uid ? ' (' + e.uid + ')' : '')
+};
+return [null, { payload: texts[e.ev] || e.ev }];`, 640, 740, [["uiCards"], ["uiInfo"]], 2);
+add({ id: "uiCards", type: "ui-table", z: T, group: "g_cardlist", name: "", label: "", order: 1, width: 0, height: 0, maxrows: 0,
+  passthru: false, autocols: true, showSearch: false, deselect: true, selectionType: "none", columns: [],
+  mobileBreakpoint: "sm", mobileBreakpointType: "defaults", action: "replace", className: "", x: 870, y: 730, wires: [] });
+add({ id: "uiInfo", type: "ui-notification", z: T, ui: "ui_base", position: "top right", colorDefault: false, color: "#0d74ce",
+  displayTime: "6", showCountdown: true, outputs: 1, allowDismiss: true, dismissText: "Close", allowConfirm: false,
+  confirmText: "Confirm", showInput: false, inputType: "text", inputLabel: "", raw: false, className: "", name: "info popup",
+  x: 870, y: 770, wires: [[]] });
 
 // --- SQLite log ---
 add({ id: "dbInitInject", type: "inject", z: T, name: "create table on start", props: [{ p: "topic", vt: "str" }],
@@ -269,48 +321,74 @@ comment("c3", "3. Downlink: dashboard buttons -> MQTT cmd topic -> Arduino", 270
 uiButton("bOpen", "g_ctrl", "Open door", "OPEN", 1, 150, 1120, [["cmdBuild"]], "#2e7d32");
 uiButton("bLock", "g_ctrl", "Lock now", "LOCK", 2, 150, 1160, [["cmdBuild"]], "#c62828");
 uiButton("bStatus", "g_ctrl", "Request status", "STATUS", 3, 160, 1200, [["cmdBuild"]]);
-add({ id: "uidInput", type: "ui-text-input", z: T, group: "g_ctrl", name: "", label: "Card UID (e.g. 01:02:03:04)", order: 4,
-  width: 0, height: 0, topic: "uid", topicType: "str", mode: "text", tooltip: "", delay: 300, passthru: true,
-  sendOnDelay: false, sendOnBlur: true, sendOnEnter: true, className: "", clearable: true, sendOnClear: false,
-  icon: "card-account-details", iconPosition: "left", iconInnerPosition: "inside", x: 180, y: 1240, wires: [["cmdBuild"]] });
-uiButton("bBlock", "g_ctrl", "Block card", "BLOCK", 5, 150, 1280, [["cmdBuild"]], "#ef6c00");
-uiButton("bUnblock", "g_ctrl", "Unblock card", "UNBLOCK", 6, 160, 1320, [["cmdBuild"]]);
+const textInput = (id, group, label, order, topic, mode, icon, y) => add({ id, type: "ui-text-input", z: T, group, name: "",
+  label, order, width: 0, height: 0, topic, topicType: "str", mode, tooltip: "", delay: 300, passthru: true,
+  sendOnDelay: true, sendOnBlur: true, sendOnEnter: true, className: "", clearable: true, sendOnClear: true,
+  icon, iconPosition: "left", iconInnerPosition: "inside", x: 180, y, wires: [["cmdBuild"]] });
+// Cards group: the fields are remembered by "Build command" and used by the buttons below
+textInput("nameInput", "g_cards", "Name (latin, up to 10 chars)", 1, "name", "text", "account", 1240);
+textInput("pinInput", "g_cards", "PIN (4 digits)", 2, "pin", "password", "lock", 1280);
+uiButton("bEnroll", "g_cards", "Register next tapped card", "ENROLL", 3, 170, 1320, [["cmdBuild"]], "#2e7d32");
+textInput("uidInput", "g_cards", "Card UID (e.g. 01:02:03:04)", 4, "uid", "text", "card-account-details", 1360);
+uiButton("bAdd", "g_cards", "Add card by UID", "ADD", 5, 150, 1400, [["cmdBuild"]]);
+uiButton("bBlock", "g_cards", "Block card", "BLOCK", 6, 150, 1440, [["cmdBuild"]], "#ef6c00");
+uiButton("bUnblock", "g_cards", "Unblock card", "UNBLOCK", 7, 160, 1480, [["cmdBuild"]]);
+uiButton("bDel", "g_cards", "Delete card", "DEL", 8, 150, 1520, [["cmdBuild"]], "#c62828");
+uiButton("bList", "g_cards", "Refresh card list", "LIST", 9, 160, 1560, [["cmdBuild"]]);
 
 fn("cmdBuild", "Build command", `
-if (msg.topic === 'uid') {                     // remember UID typed in the dashboard
-    flow.set('uid', String(msg.payload || '').trim().toUpperCase());
-    return null;
-}
+// text fields only remember their value
+if (msg.topic === 'uid')  { flow.set('uid',  String(msg.payload || '').trim().toUpperCase()); return null; }
+if (msg.topic === 'name') { flow.set('name', String(msg.payload || '').trim()); return null; }
+if (msg.topic === 'pin')  { flow.set('pin',  String(msg.payload || '').trim()); return null; }
+
 const cmd = String(msg.payload || '').toUpperCase();
+const uid = flow.get('uid') || '', name = flow.get('name') || '', pin = flow.get('pin') || '';
+const uidOk  = /^([0-9A-F]{2}:){3,6}[0-9A-F]{2}$/.test(uid);
+const nameOk = /^[A-Za-z0-9_-]{1,10}$/.test(name);
+const pinOk  = /^[0-9]{4}$/.test(pin);
+const fail = (t) => { node.warn(t); return [null, { payload: t }]; };
+
 let text = cmd;
-if (cmd === 'BLOCK' || cmd === 'UNBLOCK') {
-    const uid = flow.get('uid') || '';
-    if (!/^([0-9A-F]{2}:){3,6}[0-9A-F]{2}$/.test(uid)) {
-        node.warn('Enter a valid card UID first, e.g. 01:02:03:04');
-        return [null, { payload: 'Enter a valid card UID first (e.g. 01:02:03:04)' }];
-    }
-    text = cmd + ' ' + uid;
-}
+if (['BLOCK', 'UNBLOCK', 'DEL', 'ADD'].includes(cmd) && !uidOk) return fail('Enter a valid card UID first (e.g. 01:02:03:04)');
+if (['ADD', 'ENROLL'].includes(cmd) && !nameOk) return fail('Enter a name: latin letters / digits, up to 10 characters');
+if (['ADD', 'ENROLL'].includes(cmd) && !pinOk)  return fail('Enter a PIN of exactly 4 digits');
+if (['BLOCK', 'UNBLOCK', 'DEL'].includes(cmd)) text = cmd + ' ' + uid;
+if (cmd === 'ADD')    text = 'ADD ' + uid + ' ' + name + ' ' + pin;
+if (cmd === 'ENROLL') text = 'ENROLL ' + name + ' ' + pin;
+
+// the PIN never goes to the log
+const logText = text.replace(/ [0-9]{4}$/, (cmd === 'ADD' || cmd === 'ENROLL') ? ' ****' : '$&');
 const out = { topic: 'access/serverroom/door1/cmd', qos: 1, retain: false,
               payload: { cmd: text, src: 'dashboard', ts: new Date().toISOString() } };
 const log = { topic: 'access/serverroom/door1/cmdlog', qos: 1, retain: false,
-              payload: { dev: 'door1', ev: 'command_sent', reason: text, src: 'dashboard', ts: new Date().toISOString() } };
+              payload: { dev: 'door1', ev: 'command_sent', reason: logText, src: 'dashboard', ts: new Date().toISOString() } };
 return [[out, log], null];`, 400, 1200, [["mqttOutCmd"], ["uiNotify"]], 2);
 add({ id: "mqttOutCmd", type: "mqtt out", z: T, name: "publish cmd", topic: "", qos: "", retain: "", respTopic: "",
   contentType: "", userProps: "", correl: "", expiry: "", broker: "mqttcfg", x: 620, y: 1200, wires: [] });
 
 add({ id: "mqttInCmd", type: "mqtt in", z: T, name: "access/serverroom/door1/cmd", topic: "access/serverroom/door1/cmd",
-  qos: "1", datatype: "json", broker: "mqttcfg", nl: false, rap: true, rh: 0, inputs: 0, x: 190, y: 1400, wires: [["cmdCheck"]] });
+  qos: "1", datatype: "json", broker: "mqttcfg", nl: false, rap: true, rh: 0, inputs: 0, x: 190, y: 1640, wires: [["cmdCheck"]] });
 fn("cmdCheck", "Whitelist command", `
 // MQTT payload: {"cmd":"OPEN"} -> plain text line for the Arduino
 const p = msg.payload;
-const c = String((p && typeof p === 'object') ? p.cmd : p || '').trim().toUpperCase();
-const ok = /^(OPEN|LOCK|STATUS)$/.test(c) || /^(BLOCK|UNBLOCK) ([0-9A-F]{2}:){3,6}[0-9A-F]{2}$/.test(c);
-if (!ok) { node.warn('Rejected command: ' + c); return null; }
+const raw = String((p && typeof p === 'object') ? p.cmd : p || '').trim();
+const parts = raw.split(' ');
+parts[0] = parts[0].toUpperCase();              // command word: any case
+if (/^(BLOCK|UNBLOCK|DEL|ADD)$/.test(parts[0]) && parts[1]) parts[1] = parts[1].toUpperCase();   // UID
+const c = parts.join(' ');
+const UID = '([0-9A-F]{2}:){3,6}[0-9A-F]{2}', NAME = '[A-Za-z0-9_-]{1,10}', PIN = '[0-9]{4}';
+const allowed = [
+    '^(OPEN|LOCK|STATUS|LIST)$',
+    '^(BLOCK|UNBLOCK|DEL) ' + UID + '$',
+    '^ADD ' + UID + ' ' + NAME + ' ' + PIN + '$',
+    '^ENROLL ' + NAME + ' ' + PIN + '$'
+];
+if (!allowed.some(r => new RegExp(r).test(c))) { node.warn('Rejected command: ' + c.replace(/ [0-9]{4}$/, ' ****')); return null; }
 msg.payload = c;                                // serial node appends "\\n"
-node.status({ fill: 'blue', shape: 'dot', text: c });
-return msg;`, 430, 1400, [["serialOut"]]);
-add({ id: "serialOut", type: "serial out", z: T, name: "to Arduino", serial: "serialcfg", x: 640, y: 1400, wires: [] });
+node.status({ fill: 'blue', shape: 'dot', text: c.replace(/ [0-9]{4}$/, ' ****') });
+return msg;`, 430, 1640, [["serialOut"]]);
+add({ id: "serialOut", type: "serial out", z: T, name: "to Arduino", serial: "serialcfg", x: 640, y: 1640, wires: [] });
 
 fs.writeFileSync(out, JSON.stringify(nodes, null, 2) + "\n");
 console.log("wrote " + nodes.length + " nodes to " + out);
