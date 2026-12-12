@@ -57,203 +57,47 @@
       "attrs": {}
     },
     {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s1",
-      "top": -150,
-      "left": 420,
-      "attrs": {
-        "color": "black",
-        "label": "S1",
-        "key": "1",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s2",
-      "top": -150,
-      "left": 482,
-      "attrs": {
-        "color": "black",
-        "label": "S2",
-        "key": "2",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s3",
-      "top": -150,
-      "left": 544,
-      "attrs": {
-        "color": "black",
-        "label": "S3",
-        "key": "3",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s4",
-      "top": -150,
-      "left": 606,
-      "attrs": {
-        "color": "black",
-        "label": "S4",
-        "key": "A",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s5",
-      "top": -78,
-      "left": 420,
-      "attrs": {
-        "color": "black",
-        "label": "S5",
-        "key": "4",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s6",
-      "top": -78,
-      "left": 482,
-      "attrs": {
-        "color": "black",
-        "label": "S6",
-        "key": "5",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s7",
-      "top": -78,
-      "left": 544,
-      "attrs": {
-        "color": "black",
-        "label": "S7",
-        "key": "6",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s8",
-      "top": -78,
-      "left": 606,
-      "attrs": {
-        "color": "black",
-        "label": "S8",
-        "key": "B",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s9",
-      "top": -6,
-      "left": 420,
-      "attrs": {
-        "color": "black",
-        "label": "S9",
-        "key": "7",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s10",
-      "top": -6,
-      "left": 482,
-      "attrs": {
-        "color": "black",
-        "label": "S10",
-        "key": "8",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s11",
-      "top": -6,
-      "left": 544,
-      "attrs": {
-        "color": "black",
-        "label": "S11",
-        "key": "9",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s12",
-      "top": -6,
-      "left": 606,
-      "attrs": {
-        "color": "black",
-        "label": "S12",
-        "key": "C",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s13",
-      "top": 66,
-      "left": 420,
-      "attrs": {
-        "color": "black",
-        "label": "S13",
-        "key": "Backspace",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s14",
-      "top": 66,
-      "left": 482,
-      "attrs": {
-        "color": "black",
-        "label": "S14",
-        "key": "0",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s15",
-      "top": 66,
-      "left": 544,
-      "attrs": {
-        "color": "black",
-        "label": "S15",
-        "key": "Enter",
-        "bounce": "0"
-      }
-    },
-    {
-      "type": "wokwi-pushbutton-6mm",
-      "id": "s16",
-      "top": 66,
-      "left": 606,
-      "attrs": {
-        "color": "black",
-        "label": "S16",
-        "key": "D",
-        "bounce": "0"
-      }
-    },
-    {
       "type": "wokwi-breadboard",
       "id": "bb1",
       "top": 420,
       "left": -330,
       "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton-6mm",
+      "id": "btn_plus",
+      "top": 504.8,
+      "left": -95.2,
+      "rotate": 90,
+      "attrs": {
+        "color": "blue",
+        "label": "+",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton-6mm",
+      "id": "btn_ok",
+      "top": 504.8,
+      "left": -37.6,
+      "rotate": 90,
+      "attrs": {
+        "color": "green",
+        "label": "OK",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton-6mm",
+      "id": "btn_clr",
+      "top": 504.8,
+      "left": 20,
+      "rotate": 90,
+      "attrs": {
+        "color": "red",
+        "label": "CLR",
+        "bounce": "0"
+      }
     }
   ],
   "connections": [
@@ -315,198 +159,6 @@
       "door:2",
       "uno:A3",
       "cyan",
-      []
-    ],
-    [
-      "s1:1.l",
-      "uno:8",
-      "#ff8c00",
-      []
-    ],
-    [
-      "s1:1.r",
-      "s2:1.l",
-      "#ff8c00",
-      []
-    ],
-    [
-      "s2:1.r",
-      "s3:1.l",
-      "#ff8c00",
-      []
-    ],
-    [
-      "s3:1.r",
-      "s4:1.l",
-      "#ff8c00",
-      []
-    ],
-    [
-      "s5:1.l",
-      "uno:7",
-      "#ffa500",
-      []
-    ],
-    [
-      "s5:1.r",
-      "s6:1.l",
-      "#ffa500",
-      []
-    ],
-    [
-      "s6:1.r",
-      "s7:1.l",
-      "#ffa500",
-      []
-    ],
-    [
-      "s7:1.r",
-      "s8:1.l",
-      "#ffa500",
-      []
-    ],
-    [
-      "s9:1.l",
-      "uno:6",
-      "#ff7f50",
-      []
-    ],
-    [
-      "s9:1.r",
-      "s10:1.l",
-      "#ff7f50",
-      []
-    ],
-    [
-      "s10:1.r",
-      "s11:1.l",
-      "#ff7f50",
-      []
-    ],
-    [
-      "s11:1.r",
-      "s12:1.l",
-      "#ff7f50",
-      []
-    ],
-    [
-      "s13:1.l",
-      "uno:5",
-      "#ff6347",
-      []
-    ],
-    [
-      "s13:1.r",
-      "s14:1.l",
-      "#ff6347",
-      []
-    ],
-    [
-      "s14:1.r",
-      "s15:1.l",
-      "#ff6347",
-      []
-    ],
-    [
-      "s15:1.r",
-      "s16:1.l",
-      "#ff6347",
-      []
-    ],
-    [
-      "s1:2.r",
-      "uno:4",
-      "#8a2be2",
-      []
-    ],
-    [
-      "s1:2.l",
-      "s5:2.l",
-      "#8a2be2",
-      []
-    ],
-    [
-      "s5:2.l",
-      "s9:2.l",
-      "#8a2be2",
-      []
-    ],
-    [
-      "s9:2.l",
-      "s13:2.l",
-      "#8a2be2",
-      []
-    ],
-    [
-      "s2:2.r",
-      "uno:3",
-      "#9932cc",
-      []
-    ],
-    [
-      "s2:2.l",
-      "s6:2.l",
-      "#9932cc",
-      []
-    ],
-    [
-      "s6:2.l",
-      "s10:2.l",
-      "#9932cc",
-      []
-    ],
-    [
-      "s10:2.l",
-      "s14:2.l",
-      "#9932cc",
-      []
-    ],
-    [
-      "s3:2.r",
-      "uno:2",
-      "#ba55d3",
-      []
-    ],
-    [
-      "s3:2.l",
-      "s7:2.l",
-      "#ba55d3",
-      []
-    ],
-    [
-      "s7:2.l",
-      "s11:2.l",
-      "#ba55d3",
-      []
-    ],
-    [
-      "s11:2.l",
-      "s15:2.l",
-      "#ba55d3",
-      []
-    ],
-    [
-      "s4:2.r",
-      "uno:A0",
-      "#9370db",
-      []
-    ],
-    [
-      "s4:2.l",
-      "s8:2.l",
-      "#9370db",
-      []
-    ],
-    [
-      "s8:2.l",
-      "s12:2.l",
-      "#9370db",
-      []
-    ],
-    [
-      "s12:2.l",
-      "s16:2.l",
-      "#9370db",
       []
     ],
     [
@@ -596,6 +248,138 @@
     [
       "uno:GND.3",
       "bb1:bn.1",
+      "black",
+      []
+    ],
+    [
+      "btn_plus:2.l",
+      "bb1:24t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_plus:2.r",
+      "bb1:24b.f",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_plus:1.l",
+      "bb1:26t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_plus:1.r",
+      "bb1:26b.f",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "uno:2",
+      "bb1:26t.a",
+      "blue",
+      []
+    ],
+    [
+      "bb1:24b.j",
+      "bb1:bn.19",
+      "black",
+      []
+    ],
+    [
+      "btn_ok:2.l",
+      "bb1:30t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_ok:2.r",
+      "bb1:30b.f",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_ok:1.l",
+      "bb1:32t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_ok:1.r",
+      "bb1:32b.f",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "uno:3",
+      "bb1:32t.a",
+      "green",
+      []
+    ],
+    [
+      "bb1:30b.j",
+      "bb1:bn.24",
+      "black",
+      []
+    ],
+    [
+      "btn_clr:2.l",
+      "bb1:36t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_clr:2.r",
+      "bb1:36b.f",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_clr:1.l",
+      "bb1:38t.e",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "btn_clr:1.r",
+      "bb1:38b.f",
+      "",
+      [
+        "$bb"
+      ]
+    ],
+    [
+      "uno:4",
+      "bb1:38t.a",
+      "#ff4040",
+      []
+    ],
+    [
+      "bb1:36b.j",
+      "bb1:bn.29",
       "black",
       []
     ]

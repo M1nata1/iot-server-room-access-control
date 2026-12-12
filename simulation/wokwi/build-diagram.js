@@ -1,55 +1,23 @@
-// Rebuilds simulation/wokwi/diagram.json: the membrane keypad is replaced by a
-// 4x4 matrix of 16 tactile 6 mm buttons labelled S1..S16 (like the lab module),
-// and power for all modules goes through an 830-point breadboard.
+// Rebuilds simulation/wokwi/diagram.json:
+//  - an 830-point breadboard (bb1) whose rails give 5V / 3.3V / GND to all modules, as on the lab bench;
+//  - 3 tactile buttons for PIN entry ("+", "OK", "CLR") plugged into the breadboard across the centre gap.
+// Removes any older keypad (membrane keypad or the 16-button S1..S16 matrix).
+// Usage: node build-diagram.js diagram.json
 const fs = require("fs");
 const file = process.argv[2];
 const d = JSON.parse(fs.readFileSync(file, "utf8"));
 
-d.parts = d.parts.filter((p) => p.type !== "wokwi-membrane-keypad");
-d.connections = d.connections.filter((c) => !String(c[0]).startsWith("keypad1:") && !String(c[1]).startsWith("keypad1:"));
-d.parts = d.parts.filter((p) => !/^s\d+$/.test(p.id));
-d.connections = d.connections.filter((c) => !/^s\d+:/.test(c[0]) && !/^s\d+:/.test(c[1]));
+const isOldKey = (id) => id === "keypad1" || /^s\d+$/.test(id) || /^btn_/.test(id);
+const partOf = (pin) => String(pin).split(":")[0];
+d.parts = d.parts.filter((p) => !isOldKey(p.id) && p.id !== "bb1");
+d.connections = d.connections.filter((c) =>
+  !isOldKey(partOf(c[0])) && !isOldKey(partOf(c[1])) &&
+  partOf(c[0]) !== "bb1" && partOf(c[1]) !== "bb1");
 
-const rowPins = ["8", "7", "6", "5"];        // R1..R4
-const colPins = ["4", "3", "2", "A0"];       // C1..C4
-// keyboard shortcut for each button (meaning in the firmware in comments)
-const keys = [
-  ["1", "2", "3", "A"],
-  ["4", "5", "6", "B"],
-  ["7", "8", "9", "C"],
-  ["Backspace", "0", "Enter", "D"]           // S13 = '*' (clear), S15 = '#' (confirm)
-];
-const left0 = 420, top0 = -150, dx = 62, dy = 72;
-const rowColor = ["#ff8c00", "#ffa500", "#ff7f50", "#ff6347"];
-const colColor = ["#8a2be2", "#9932cc", "#ba55d3", "#9370db"];
-
-for (let r = 0; r < 4; r++) {
-  for (let c = 0; c < 4; c++) {
-    const n = r * 4 + c + 1;
-    d.parts.push({
-      type: "wokwi-pushbutton-6mm", id: "s" + n, top: top0 + r * dy, left: left0 + c * dx,
-      attrs: { color: "black", label: "S" + n, key: keys[r][c], bounce: "0" }
-    });
-  }
-}
-for (let r = 0; r < 4; r++) {
-  // row line: contact 1 of every button in the row
-  d.connections.push(["s" + (r * 4 + 1) + ":1.l", "uno:" + rowPins[r], rowColor[r], []]);
-  for (let c = 0; c < 3; c++) {
-    d.connections.push(["s" + (r * 4 + c + 1) + ":1.r", "s" + (r * 4 + c + 2) + ":1.l", rowColor[r], []]);
-  }
-}
-for (let c = 0; c < 4; c++) {
-  // column line: contact 2 of every button in the column
-  d.connections.push(["s" + (c + 1) + ":2.r", "uno:" + colPins[c], colColor[c], []]);
-  for (let r = 0; r < 3; r++) {
-    d.connections.push(["s" + (r * 4 + c + 1) + ":2.l", "s" + ((r + 1) * 4 + c + 1) + ":2.l", colColor[c], []]);
-  }
-}
-// 830-point breadboard: modules take 5V / 3.3V / GND from its rails, as on the lab bench.
-// tp/tn = top +/- rails (5V, GND), bp/bn = bottom +/- rails (3.3V for the RC522, GND).
-d.parts = d.parts.filter((p) => p.id !== "bb1");
-d.parts.push({ type: "wokwi-breadboard", id: "bb1", top: 420, left: -330, attrs: {} });
+// ---------- breadboard and power rails ----------
+const bb = { type: "wokwi-breadboard", id: "bb1", top: 420, left: -330, attrs: {} };
+d.parts.push(bb);
+// tp/tn = top +/- rails (5V, GND), bp/bn = bottom +/- rails (3.3V for the RC522, GND)
 const power = {
   "lcd1:VCC": "bb1:tp.20", "lcd1:GND": "bb1:tn.20",
   "servo1:V+": "bb1:tp.40", "servo1:GND": "bb1:tn.40",
@@ -57,7 +25,7 @@ const power = {
   "bz1:1": "bb1:tn.30", "door:1": "bb1:tn.25",
   "rfid1:3.3V": "bb1:bp.5", "rfid1:GND": "bb1:bn.5", "rfid1:RST": "bb1:bp.7"
 };
-d.connections = d.connections.filter((c) => !(c[0] in power) && !String(c[0]).startsWith("bb1:") && !String(c[1]).startsWith("bb1:"));
+d.connections = d.connections.filter((c) => !(c[0] in power));
 for (const [pin, rail] of Object.entries(power)) {
   d.connections.push([pin, rail, rail.includes(":bp") ? "orange" : rail.includes("p.") ? "red" : "black", []]);
 }
@@ -65,6 +33,32 @@ d.connections.push(["uno:5V", "bb1:tp.1", "red", []]);
 d.connections.push(["uno:GND.2", "bb1:tn.1", "black", []]);
 d.connections.push(["uno:3.3V", "bb1:bp.1", "orange", []]);
 d.connections.push(["uno:GND.3", "bb1:bn.1", "black", []]);
+
+// ---------- PIN buttons ----------
+// Each 6 mm button is rotated 90 deg and straddles the centre gap:
+// contact 2 (2.l / 2.r) in breadboard column c2, contact 1 (1.l / 1.r) in column c2 + 2,
+// top pins in hole row "e", bottom pins in hole row "f".
+// Contact 1 -> Arduino pin (INPUT_PULLUP), contact 2 -> GND (bottom "-" rail).
+const PITCH = 9.6;                           // breadboard hole pitch in diagram units
+const buttons = [
+  { id: "btn_plus", label: "+",   color: "blue",  pin: "2", col: 24, wire: "blue" },
+  { id: "btn_ok",   label: "OK",  color: "green", pin: "3", col: 30, wire: "green" },
+  { id: "btn_clr",  label: "CLR", color: "red",   pin: "4", col: 36, wire: "#ff4040" }
+];
+for (const b of buttons) {
+  const c2 = b.col, c1 = b.col + 2;
+  d.parts.push({
+    type: "wokwi-pushbutton-6mm", id: b.id,
+    top: bb.top + 84.8, left: Math.round((bb.left + 14 + PITCH * (c2 - 1)) * 100) / 100, rotate: 90,
+    attrs: { color: b.color, label: b.label, bounce: "0" }
+  });
+  d.connections.push([b.id + ":2.l", "bb1:" + c2 + "t.e", "", ["$bb"]]);
+  d.connections.push([b.id + ":2.r", "bb1:" + c2 + "b.f", "", ["$bb"]]);
+  d.connections.push([b.id + ":1.l", "bb1:" + c1 + "t.e", "", ["$bb"]]);
+  d.connections.push([b.id + ":1.r", "bb1:" + c1 + "b.f", "", ["$bb"]]);
+  d.connections.push(["uno:" + b.pin, "bb1:" + c1 + "t.a", b.wire, []]);
+  d.connections.push(["bb1:" + c2 + "b.j", "bb1:bn." + Math.round(c2 * 50 / 63), "black", []]);
+}
 
 fs.writeFileSync(file, JSON.stringify(d, null, 2) + "\n");
 console.log("parts:", d.parts.length, "connections:", d.connections.length);

@@ -8,7 +8,6 @@
 // ===================================================================
 #include <SPI.h>
 #include <MFRC522.h>
-#include <Keypad.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <Servo.h>
@@ -23,25 +22,18 @@ const byte PIN_BUZZER  = A2;   // passive buzzer
 const byte PIN_DOOR    = A3;   // door contact to GND, INPUT_PULLUP: LOW = closed
 // LCD 1602 I2C: A4 SDA, A5 SCL (address 0x27)
 
-// Lab keypad: 16 tactile buttons S1..S16 in a 4x4 matrix (8-pin header).
-// Same electrical matrix as the Wokwi membrane keypad. Key meaning:
-//   S1  S2  S3  S4   ->  1 2 3 A
-//   S5  S6  S7  S8   ->  4 5 6 B
-//   S9  S10 S11 S12  ->  7 8 9 C
-//   S13 S14 S15 S16  ->  * 0 # D     (* = clear, # = confirm, D = cancel)
-// Check the row/column labels on the module's header before wiring.
-const byte ROWS = 4, COLS = 4;
-char keys[ROWS][COLS] = {
-  {'1', '2', '3', 'A'},
-  {'4', '5', '6', 'B'},
-  {'7', '8', '9', 'C'},
-  {'*', '0', '#', 'D'}
-};
-byte rowPins[ROWS] = {8, 7, 6, 5};
-byte colPins[COLS] = {4, 3, 2, A0};
+// PIN entry with 3 tactile buttons on the breadboard (each button: pin -> GND,
+// INPUT_PULLUP, pressed = LOW):
+//   "+"   cycles the current digit 0 -> 1 -> ... -> 9 -> 0 (shown on the LCD)
+//   "OK"  accepts the digit and moves to the next one; after the 4th digit the PIN is checked
+//   "CLR" clears the input; on an empty input it cancels the attempt
+const byte PIN_BTN_PLUS = 2;
+const byte PIN_BTN_OK   = 3;
+const byte PIN_BTN_CLR  = 4;
+// Free pins left for extensions: D5, D6, D7, D8, A0.
 
 // ---------------- Rules / thresholds ----------------
-const unsigned long PIN_TIMEOUT_MS   = 10000; // time to enter PIN after card
+const unsigned long PIN_TIMEOUT_MS   = 15000; // no button pressed this long -> PIN entry aborted
 const unsigned long UNLOCK_MS        = 5000;  // latch open time if door not opened
 const unsigned long DOOR_HELD_MS     = 20000; // door open longer -> alarm
 const unsigned long LOCKOUT_MS       = 30000; // block after too many failures
@@ -49,7 +41,7 @@ const unsigned long SESSION_MS       = 60000; // motion expected after valid ent
 const unsigned long STATUS_PERIOD_MS = 15000; // heartbeat to gateway
 const unsigned long DEBOUNCE_MS      = 50;
 const byte MAX_FAILS = 3;
-const byte PIN_MAX_LEN = 6;
+const byte PIN_LEN = 4;                         // every PIN has exactly 4 digits
 
 const int SERVO_LOCKED   = 0;
 const int SERVO_UNLOCKED = 90;
@@ -73,7 +65,6 @@ const byte N_USERS = sizeof(users) / sizeof(users[0]);
 
 // ---------------- Objects ----------------
 MFRC522 rfid(PIN_RFID_SS, MFRC522::UNUSED_PIN);
-Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 Servo latch;
 
@@ -83,8 +74,14 @@ State state = ST_IDLE;
 unsigned long stateSince = 0;
 
 int  currentUser = -1;
-char pinBuf[PIN_MAX_LEN + 1];
-byte pinLen = 0;
+char pinBuf[PIN_LEN + 1];
+byte pinLen = 0;          // digits already accepted with OK
+byte curDigit = 0;        // digit being chosen with "+"
+
+// buttons: "+", "OK", "CLR"
+const byte btnPins[3] = {PIN_BTN_PLUS, PIN_BTN_OK, PIN_BTN_CLR};
+bool btnDown[3] = {false, false, false};
+unsigned long btnLastT[3] = {0, 0, 0};
 byte fails = 0;
 
 bool doorOpen = false;
@@ -157,6 +154,24 @@ void beepKey()   { tone(PIN_BUZZER, 2000, 30); }
 void beepError() { tone(PIN_BUZZER, 300, 600); }
 void beepAlarm() { tone(PIN_BUZZER, 2500, 1500); }
 
+// LCD line 2 while entering the PIN, e.g. "PIN: **3_   " :
+// accepted digits are hidden as '*', the digit being chosen is shown.
+void showPinLine() {
+  char l2[17];
+  byte n = 0;
+  const char* label = "PIN: ";
+  while (*label) l2[n++] = *label++;
+  for (byte i = 0; i < PIN_LEN; i++) {
+    if (i < pinLen)       l2[n++] = '*';
+    else if (i == pinLen) l2[n++] = '0' + curDigit;
+    else                  l2[n++] = '_';
+  }
+  while (n < 16) l2[n++] = ' ';
+  l2[16] = '\0';
+  lcd.setCursor(0, 1);
+  lcd.print(l2);
+}
+
 void setLatch(bool open) { latch.write(open ? SERVO_UNLOCKED : SERVO_LOCKED); }
 
 void uidToStr(char* out) {
@@ -193,11 +208,12 @@ void enterWaitPin(int idx) {
   stateSince = millis();
   currentUser = idx;
   pinLen = 0;
+  curDigit = 0;
   pinBuf[0] = '\0';
   beepKey();
   lcd.clear();
   lcd.setCursor(0, 0); lcd.print("Hi "); lcd.print(users[idx].name);
-  lcd.setCursor(0, 1); lcd.print("PIN:");
+  showPinLine();
   sendEvent("card_ok", users[idx].uid, users[idx].name, NULL);
 }
 
@@ -266,32 +282,51 @@ void handleCard() {
   }
 }
 
-void handleKeypad() {
-  char k = keypad.getKey();
-  if (!k || state != ST_WAIT_PIN) return;
+// true once, at the moment button i is pressed (debounced edge detection)
+bool buttonPressed(byte i) {
+  bool down = digitalRead(btnPins[i]) == LOW;
+  unsigned long now = millis();
+  if (down != btnDown[i] && now - btnLastT[i] > DEBOUNCE_MS) {
+    btnDown[i] = down;
+    btnLastT[i] = now;
+    return down;
+  }
+  return false;
+}
+
+void handleButtons() {
+  bool plus = buttonPressed(0);
+  bool ok   = buttonPressed(1);
+  bool clr  = buttonPressed(2);
+  if (state != ST_WAIT_PIN || !(plus || ok || clr)) return;
+  stateSince = millis();                   // any press restarts the PIN timeout
   beepKey();
 
-  if (k >= '0' && k <= '9') {
-    if (pinLen < PIN_MAX_LEN) {
-      pinBuf[pinLen++] = k;
-      pinBuf[pinLen] = '\0';
-      lcd.setCursor(4 + pinLen - 1, 1);
-      lcd.print('*');
+  if (clr) {
+    if (pinLen == 0 && curDigit == 0) {    // nothing entered: cancel the attempt
+      sendEvent("cancelled", users[currentUser].uid, users[currentUser].name, NULL);
+      enterIdle();
+      return;
     }
-  } else if (k == '*') {                // clear input
-    pinLen = 0;
+    pinLen = 0;                            // otherwise: start the PIN again
+    curDigit = 0;
     pinBuf[0] = '\0';
-    lcd.setCursor(4, 1); lcd.print("            ");
-  } else if (k == 'D') {                // cancel
-    sendEvent("cancelled", users[currentUser].uid, users[currentUser].name, NULL);
-    enterIdle();
-  } else if (k == '#') {                // confirm
-    if (strcmp(pinBuf, users[currentUser].pin) == 0) {
-      grant(currentUser, "rfid+pin");
-    } else {
-      deny("wrong_pin", users[currentUser].uid, users[currentUser].name, true);
+  } else if (plus) {
+    curDigit = (curDigit + 1) % 10;
+  } else if (ok) {
+    pinBuf[pinLen++] = '0' + curDigit;
+    pinBuf[pinLen] = '\0';
+    curDigit = 0;
+    if (pinLen == PIN_LEN) {               // 4th digit accepted: check the PIN
+      if (strcmp(pinBuf, users[currentUser].pin) == 0) {
+        grant(currentUser, "rfid+pin");
+      } else {
+        deny("wrong_pin", users[currentUser].uid, users[currentUser].name, true);
+      }
+      return;
     }
   }
+  showPinLine();
 }
 
 void handleDoor() {
@@ -423,6 +458,7 @@ void setup() {
   pinMode(PIN_DOOR, INPUT_PULLUP);
   pinMode(PIN_PIR, INPUT);
   pinMode(PIN_BUZZER, OUTPUT);
+  for (byte i = 0; i < 3; i++) pinMode(btnPins[i], INPUT_PULLUP);
 
   SPI.begin();
   rfid.PCD_Init();
@@ -445,6 +481,6 @@ void loop() {
   handleDoor();
   handlePir();
   handleCard();
-  handleKeypad();
+  handleButtons();
   handleTimers();
 }
